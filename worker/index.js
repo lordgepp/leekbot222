@@ -70,7 +70,7 @@ export function plan(s,q,budget,mode=null){
  const loss=d*(e-stop)+stop*slip+fee*(e+stop*(1+slip))
  if((e-stop)*d<=0||(stop-liq)*d<=e*.001+stop*slip||loss<=0)return null
  const size=Math.floor((mode?mode.balance*mode.marginPct*.01*50/e:Math.min(budget/loss,5000/e))*100)/100
- if(mode&&(size*loss<mode.balance*mode.minRiskPct*.01||size*loss>budget))return null
+
  if(size<.01)return null
  const target=r=>(d>0?Math.ceil:Math.floor)(100*(e*(d+fee)+r)/((d-fee)*(1-d*slip)))/100
  const reward=Math.max(3*loss,e/50)

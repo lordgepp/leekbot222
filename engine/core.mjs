@@ -1,8 +1,8 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.2.0'
-export const presets=['Core','Fast','Max'].map((name,i)=>({name,marginPct:4+i*.5,minRiskPct:1,losses:3}))
+export const version='pace-2.2.1'
+export const presets=['Core','Fast','Max'].map((name,i)=>({name,marginPct:2+i*1.5,losses:3}))
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
  if(!preset)return false

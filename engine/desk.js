@@ -41,8 +41,8 @@ function showModes(s){
  $('modeOptions').dataset.key=key
  $('modeOptions').innerHTML='<small>Approx. USDT per new trade · 50×</small><div>'+s.presets.map(m=>{
   const margin=s.balance*m.marginPct/100
-  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+m.marginPct+'%</b><span>'+fmt(margin)+' margin</span><span>~'+fmt(margin*.27)+' risk</span></button>'
- }).join('')+'</div><small>Risk includes fees and estimated slippage. Applies to all automated paper accounts. Existing positions keep their size.</small>'
+  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+m.marginPct+'%</b><span>'+fmt(margin)+' margin</span></button>'
+ }).join('')+'</div><small>Margin scales with balance. Size rounds down to 0.01 ZEC. Applies to all automated paper accounts. Existing positions keep their size.</small>'
 }
 $('modeOptions').onclick=e=>{
  const m=e.target.closest('button')?.dataset.mode
