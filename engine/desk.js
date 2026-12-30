@@ -75,12 +75,30 @@ buttons.forEach((b,i)=>b.onclick=()=>{tabIndex=i;buttons.forEach((x,j)=>x.classL
 function renderLab(){
  if(!state?.research)return
  const rows=state.research
- const key=JSON.stringify([tabIndex,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.balance]),state.similar])
+ const key=JSON.stringify([tabIndex,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
  if(key===labKey)return
  labKey=key
  const p=rows[accountIndex],box=$('labView')
  const money=n=>'<span class="'+sign(n)+'">'+fmt(n)+'</span>'
  const select='<select aria-label="Research account" id="acct">'+rows.map((r,i)=>'<option '+(i===accountIndex?'selected':'')+'>'+r.id+' · '+r.name+'</option>').join('')+'</select>'
+ if(tabIndex===4){
+  const control=rows.find(x=>x.id==='G')
+  if(!control||!state.trial){box.textContent='Waiting for the research worker';return}
+  const variants=rows.filter(r=>'GHIJKLM'.includes(r.id))
+  const rule={G:'Current bot · same start',H:'3 min before reversing',I:'3 consecutive 15s windows of aligned taker volume',J:'Reject opposing wicks ≥40% of candle range',K:'Skip moves ≥1.5× prior 14-bar ATR from open',L:'Wait 1–5 min after a reversal signal or losing retry',M:'Requires all five filters'}
+  const memory=variants.filter(r=>r.lastMemory).map(r=>{
+   const x=r.lastMemory,m=x.decision.memory
+   return '<p>'+r.id+' · '+dt(x.t)+' · '+x.reason+' after '+m.previousId.slice(0,8)+' ('+resultAmount(m.previousNet)+' USDT). '+m.count+' clean examples · '+(m.count<5?'initial wait':'mean '+resultAmount(m.mean)+' USDT')+'</p>'
+  }).join('')
+  box.innerHTML='<h4>Forward test · '+dt(state.trial.started)+'</h4>2,000 USDT each · closed net compared with G · open trades excluded'+
+   '<table><thead><tr><th>Test</th><th>Closed</th><th>Net</th><th>vs G</th><th>Open</th></tr></thead><tbody>'+
+   variants.map(r=>'<tr><td>'+r.id+' · '+r.name+'</td><td>'+r.n+'</td><td>'+money(r.net)+'</td><td>'+(r.id==='G'?'—':money(r.net-control.net))+'</td><td>'+(r.position?direction(r.position):'Flat')+'</td></tr>').join('')+'</tbody></table>'+
+   '<h4>Trade memory</h4>'+(memory||'No memory blocks yet.')+
+   '<p>After 5 comparable clean primary trades, use the last 20. Negative mean waits 5 min, positive waits 1 min. Otherwise wait 3 min after a stop, 2 after another loss or 1 after a gain.</p>'+
+   '<h4>Rules and most recent blocks</h4>'+variants.slice(1).map(r=>'<p><b>'+r.id+'</b> · '+rule[r.id]+(r.lastFilter?'<br>'+dt(r.lastFilter.t)+' · '+r.lastFilter.reason:'')+'</p>').join('')+
+   '<p>Research preference '+state.trial.current+' · '+(state.trial.challenger?'Validating '+state.trial.challenger+' on 30 future closes per arm':'Training on 60 clean closes per arm')+' · primary unchanged</p>'
+  return
+ }
  if(tabIndex===0){
   const cols=['Account','Open','Trades','Wins %','Net','PF','EV','Max DD','Avg win','Avg loss','Loss run','Long','Short','Fees','Funding','Net / SD','Gaps']
   box.innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',r.n,r.n?fmt(r.win*100,1):'—',money(r.net),fmt(r.pf),fmt(r.mean),fmt(100*r.dd,1)+'%',fmt(r.avgWin),fmt(r.avgLoss),r.maxStreak,money(r.bySide.Long),money(r.bySide.Short),fmt(r.fees),fmt(r.funding),fmt(r.riskAdjusted),r.gaps].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>Scroll sideways for all metrics. Closed USDT results · PF = profit factor · EV = mean net per trade · DD = closed equity drawdown · Net / SD = mean divided by sample deviation. F requires 20% pace growth over 30–60s and 1.0× pace.</small>'

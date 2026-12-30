@@ -30,8 +30,8 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  function view(){
   const p=state.accounts.P
   return {...p,checked:state.checked,signal:null,observation:state.signal,error:state.error,market:state.market,
-    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,
-    research:ids.map(k=>({id:k,name:names[k],position:state.accounts[k].position?.d||0,reason:state.accounts[k].reason,balance:state.accounts[k].balance,...cache[k]}))}
+    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,
+    research:ids.map(k=>({id:k,name:names[k],lastFilter:state.accounts[k].lastFilter,lastMemory:state.accounts[k].lastMemory,position:state.accounts[k].position?.d||0,reason:state.accounts[k].reason,balance:state.accounts[k].balance,...cache[k]}))}
  }
  async function persist(events){
   const now=Date.now(),batch=Array.from(feed.pending.entries()).slice(0,1400)

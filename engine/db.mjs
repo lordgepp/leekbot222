@@ -24,5 +24,9 @@ export async function restore(rpc){
   after=list.at(-1).seq
   await rpc('claim')
  }
- return {state:state||fresh(),rev,history}
+ const restored=state||fresh()
+ const defaults=fresh()
+ for(const k of ids)restored.accounts[k]??=defaults.accounts[k]
+ restored.flow=[]
+ return {state:restored,rev,history}
 }

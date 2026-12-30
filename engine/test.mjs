@@ -101,3 +101,46 @@ try {
  assert.equal(disconnected.depth.ts,ts)
 } finally {globalThis.fetch=prevFetch}
 console.log('Confirmed owner, unconfirmed and anonymous denial, REST recovery after disconnect passed')
+
+// Isolated forward trial, including the 462 ms whipsaw scenario.
+const {filter,pressure,recall,trialIds}=await import('./experiments.mjs')
+const {fresh,emptyHistory}=await import('./core.mjs')
+const prior={id:'stop',d:-1,exit:t-462,why:'Stop',net:13}
+const clean={flow:[1,2,3],wick:.2,extension:1}
+const rule=(k,info=clean,d=1)=>filter(k,{d},info,prior,[],t)
+assert.equal(rule('G').reason,'')
+for(const k of ['H','L','M'])assert(rule(k).reason)
+assert.equal(rule('H',clean,-1).reason,'')
+assert.equal(filter('H',{d:1},clean,prior,[],prior.exit+180000).reason,'')
+assert(rule('J',{...clean,wick:.4}).reason)
+assert(rule('K',{...clean,extension:1.5}).reason)
+assert(rule('I',{...clean,flow:[1,0,1]}).reason)
+assert(!rule('I',{...clean,flow:[-1,-2,-3]},-1).reason)
+const flowState={}
+for(let i=0;i<=45;i++){
+ const deltas=pressure(flowState,{buy:i*2,sell:i,t:start,tradeTime:t+i*1000},t+i*1000)
+ if(i===45)assert.deepEqual(deltas,[15,15,15])
+ else assert(!deltas.length)
+}
+assert(!pressure(flowState,null,t+46000).length)
+const flips=Array.from({length:5},(_,i)=>[ {...prior,opened:t-80000+i*10000,exit:t-79000+i*10000},{d:1,opened:t-78000+i*10000,exit:t-77000+i*10000,net:-4} ]).flat()
+assert.equal(recall(prior,1,flips,t).minutes,5)
+assert.equal(recall(prior,1,flips.map(x=>({...x,net:3})),t).minutes,1)
+for(const flag of [{gap:true},{fundingUnknown:true},{exit:t+1}]){
+ const rows=structuredClone(flips);Object.assign(rows.at(-1),flag)
+ assert.equal(recall(prior,1,rows,t).minutes,3)
+}
+const legacy=fresh()
+for(const k of trialIds)delete legacy.accounts[k]
+legacy.accounts.P.balance=2003.39
+const restored=await restore(async op=>op==='claim'?{state:legacy,rev:1}:[])
+assert.equal(restored.state.accounts.P.balance,2003.39)
+for(const k of trialIds)assert.equal(restored.state.accounts[k].balance,2000)
+const sim=fresh(),hs=emptyHistory()
+for(const k of Object.keys(hs))hs[k].push(prior)
+const ev=step(sim,hs,input(t,100),t)
+assert.equal(sim.accounts.P.position.e,sim.accounts.G.position.e)
+for(const k of 'HIJKLM')assert(!sim.accounts[k].position)
+assert(ev.find(e=>e.k==='L'&&e.type==='skip').value.decision.memory.previousId==='stop')
+assert.equal(sim.accounts.M.lastMemory.decision.memory.minutes,3)
+console.log('Migration, control parity, all five gates, memory, gaps and look-ahead checks passed')

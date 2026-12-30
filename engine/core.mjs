@@ -1,6 +1,7 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
-export const version='pace-2.0.0'
+import {trialIds,pressure,facts,filter} from './experiments.mjs'
+export const version='pace-2.1.0'
 const B=900000,day=86400000
 export const ids=Object.keys(names)
 export function fresh(){
@@ -13,13 +14,17 @@ function event(out,k,t,type,value){out.push({id:crypto.randomUUID(),k,t,type,val
 function log(s,t,what,detail){
  s.log.unshift({t,what,detail});s.log.length=Math.min(50,s.log.length)
 }
-function miss(out,k,s,t,reason,pace){
+function miss(out,k,s,t,reason,pace,decision){
  const key=Math.floor(t/B)+'/'+reason
  s.reason=reason
  if(s.missed===key)return
  s.missed=key
  const msg=(pace!=null?pace.toFixed(4)+'× · ':'')+reason
- event(out,k,t,'skip',{reason,pace})
+ event(out,k,t,'skip',{reason,pace,decision})
+ if(decision){
+  s.lastFilter={t,reason,decision}
+  if(decision.memory&&t<decision.memory.until)s.lastMemory=s.lastFilter
+ }
  log(s,t,'Skipped',msg)
 }
 export function quoteOK(q,t){
@@ -61,6 +66,10 @@ function markPosition(p,q,packet,t,out,k){
 }
 export function step(state,history,packet,t){
  const out=[],q=packet.quote
+ if(!state.trial){
+  state.trial={current:'G',round:1,cut:t,started:t}
+  event(out,'G',t,'trial',{version,accounts:trialIds})
+ }
  state.checked=t
  const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
  let a=null
@@ -68,6 +77,7 @@ export function step(state,history,packet,t){
  state.signal=a?{pace:a.pace,d:a.d,source:a.setup,delta:a.delta,end:a.end}:null
  state.error=good?null:'Stale or missing bid, ask or mark'
  if(!good){
+  state.flow=[]
   for(const k of ids)miss(out,k,state.accounts[k],t,state.error,a?.pace)
   return out
  }
@@ -80,6 +90,8 @@ export function step(state,history,packet,t){
  const acceleration=!!(ref&&a.pace>=ref.pace*1.2&&a.pace>ref.pace)
  const market={price:q.last,spread:q.ask-q.bid,observed:(packet.tape?.buy||0)+(packet.tape?.sell||0),full:!!packet.tape?.full,pattern:ctx?.pattern,rate:packet.rate??null,acceleration,depth:packet.depth,quoteAge:t-q.ts}
  state.market=market
+ const flow=pressure(state,packet.tape,t)
+ const info=a?facts(packet,a,flow):null
  const primary=state.accounts.P
  const m=primary.manual,mp=m.position
  markPosition(mp,q,packet,t,out,'M')
@@ -109,15 +121,19 @@ export function step(state,history,packet,t){
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
   if(why){miss(out,k,s,t,why,a.pace);continue}
+  const decision=trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
+  if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
   const signal={...a,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
   const v=vector(signal,market)
-  Object.assign(s.position,{id:crypto.randomUUID(),version,account:k,leverage:50,vector:v,market,alignment:ctx.aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
+  Object.assign(s.position,{id:crypto.randomUUID(),version,decision,account:k,leverage:50,vector:v,market,alignment:ctx.aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
   s.missed=null
   event(out,k,t,'open',structuredClone(s.position))
  }
  if(closed){
+  const trialReview=rollback(state.trial,history,t)||walk(state.trial,history,t,trialIds)
+  if(trialReview){state.trial.latest=trialReview;event(out,'G',t,'review',trialReview)}
   const review=rollback(state.study,history,t)||walk(state.study,history,t)
   if(review){state.study.latest=review;event(out,'P',t,'review',review)}
  }

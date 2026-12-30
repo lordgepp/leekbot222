@@ -63,3 +63,5 @@ details[open] .outCaret{transform:rotate(180deg)}
  #book .outcome small{font-size:11px}
  .outCaret{font-size:16px}
 }
+#labTabs button:last-child{border-color:#9570db;color:#ceafff}
+#labTabs button:last-child.active{color:#c2ff68;border-color:currentColor}

@@ -1,4 +1,5 @@
-export const names={P:'LeekBot',A:'0.8×',B:'1.0×',C:'1.2×',D:'Trend',E:'Pattern',F:'Acceleration'}
+import {variants} from './experiments.mjs'
+export const names={P:'LeekBot',A:'0.8×',B:'1.0×',C:'1.2×',D:'Trend',E:'Pattern',F:'Acceleration',...variants}
 const total=xs=>xs.reduce((x,y)=>x+y,0)
 export function metrics(rows,base=2000){
  const net=rows.map(x=>x.net),wins=net.filter(x=>x>0),losses=net.filter(x=>x<0)
@@ -20,8 +21,7 @@ export function vector(a,market){
 }
 // Freeze the training winner before touching the next chronological holdout.
 // Only the research recommendation changes. The production trigger stays locked.
-export function walk(study,history,now){
- const ids=Object.keys(names).slice(1)
+export function walk(study,history,now,ids=['A','B','C','D','E','F']){
  const valid=id=>history[id].filter(r=>!r.gap&&!r.fundingUnknown&&r.opened>study.cut&&r.exit<=now)
  const sets=Object.fromEntries(ids.map(k=>[k,valid(k)]))
  const min=study.challenger?30:60
