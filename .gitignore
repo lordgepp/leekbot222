@@ -1,0 +1,12 @@
+dist/
+*.sqlite*
+site.tar.gz
+raw/
+__pycache__/
+archive/
+public/
+
+.env*
+node_modules/
+data/
+*.log
