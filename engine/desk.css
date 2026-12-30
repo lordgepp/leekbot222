@@ -21,3 +21,12 @@
 #labView h4{margin:7px 0}
 body.viewer #pause,body.viewer #deskBtn,body.viewer #capitalForm,body.viewer #limitForm{display:none!important}
 @media(max-width:860px){.terminal #research{order:5;width:100%}.station .row{gap:5px}#labView .calendar{font-size:10px}}
+#cashView{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+#cashView div{background:#211b35;border-radius:9px;padding:9px}
+#cashView b{display:block;font:700 17px monospace;margin-top:4px}
+#cashView small,#cashNote{font-size:12px;color:#c1b9da}
+#cashView .equity{color:#c2ff68}
+#partialFill{background:#11312e;border-left:3px solid #55e7c4;padding:10px;border-radius:8px;margin:10px 0;color:#d0fff5;font-size:13px;line-height:1.6}
+#partialFill b{display:inline-block;margin-right:6px;font-family:monospace}
+#partialFill strong{margin-right:14px}
+@media(max-width:1100px){#cashView{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -99,3 +99,37 @@ function renderLab(){
  }
  if($('acct'))$('acct').onchange=e=>{accountIndex=e.target.selectedIndex;renderLab()}
 }
+
+// Keep the original settlement ledger intact. On final close the engine
+// includes all fills, fees and funding once and clears the open position.
+function cashDelta(p){
+ return p ? p.gross-p.fees+(p.funding||0) : 0
+}
+function cashBalance(s){return s.balance+cashDelta(s.position)}
+let clockSample=null
+function sampleClock(s,start){
+ const t=performance.now(),stamp=Number.isFinite(s.runtime?.latency)&&s.quote?s.quote.ts+s.runtime.latency:s.runtime?.checked
+ if(Number.isFinite(stamp)&&(!clockSample||stamp>clockSample.stamp))
+  clockSample={stamp,base:stamp+Math.max(0,t-start),when:t,local:Date.now()}
+}
+function quoteClock(){
+ const a=clockSample
+ return a?a.base+Math.max(0,performance.now()-a.when,Date.now()-a.local):Date.now()
+}
+function cashView(s,net){
+ const p=s.position,cash=cashBalance(s),remaining=p?(net==null?null:net-cashDelta(p)):0
+ const signed=n=>(n>0?'+':'')+fmt(n)
+ const cell=(title,n,cls='')=>'<div><small>'+title+'</small><b class="'+cls+'">'+fmt(n)+'</b></div>'
+ $('cashView').innerHTML=cell('Balance · USDT',cash)+cell('Realized P&L',cash-s.startingBalance,sign(cash-s.startingBalance))+cell('Open only · est.',remaining,sign(remaining))+cell('Equity · est.',remaining==null?null:cash+remaining,'equity')
+ $('cashNote').textContent=(remaining==null?'Quote delayed · live estimates paused. ':'')+'Balance includes partial exits, fees paid and funding.'+(p?.gap?' Earlier feed gap recorded.':'')
+ $('balance').textContent=fmt(cash)
+ money('net',cash-s.startingBalance)
+ money('pnl',remaining)
+ const f=p?.fills?.find(x=>x.why==='Target')
+ const el=$('partialFill')
+ el.hidden=!f||view!=='trades'
+ if(!el.hidden){
+  el.innerHTML='<strong>✓ First target filled · '+direction(p.d)+' · '+fmt(100*f.qty/p.size,0)+'% closed</strong><b class="'+sign(cashDelta(p))+'">'+signed(cashDelta(p))+' USDT net so far</b><div>'+dt(f.t)+' · '+fmt(f.qty)+' ZEC at '+fmt(f.fill)+' · '+fmt(p.left)+' ZEC still open</div><div>Gross '+signed(p.gross)+' · Fees −'+fmt(p.fees)+' · Funding '+signed(p.funding||0)+'</div>'
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){status();call()}})
