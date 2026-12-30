@@ -1,0 +1,23 @@
+.station,#research{padding:12px 15px;margin:10px 0;border:1px solid var(--line);border-radius:14px;background:#121121}
+.station a,.station small,#research small{color:#c6bbdd;font-size:12px}
+.station button,#research button,#limitForm button{padding:6px 10px;font-size:12px}
+#pulse,#release,#authNote,#labView{font:12px/1.55 monospace;color:#c4bfd9}
+#release{color:#c6aaff}
+#authBox,#limitForm,#labTabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#authBox input,#limitForm input,#research select{border-radius:7px;border:1px solid #554373;background:#121020;padding:7px;color:white;width:auto;max-width:100%}
+#limitForm label{font-size:11px;display:grid;gap:3px;flex:1}
+#limitForm input{width:70px}
+#labView{overflow:auto}
+#labView table{width:100%;border-collapse:collapse;font:12px monospace;white-space:nowrap}
+#labView th,#labView td{padding:8px 7px;border-bottom:1px solid #2e2a44;text-align:right}
+#labView th{color:#bba1f5}
+#labView th:first-child,#labView td:first-child{position:sticky;left:0;background:#121121;text-align:left}
+#labView svg{width:100%;height:180px;display:block}
+#labView .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#labView .calendar span{background:#211c36;text-align:center;border-radius:5px;padding:5px 1px;overflow-wrap:anywhere}
+#labView .calendar b{display:block;color:#beb5d9}
+#labView .calendar span.ok{background:#133133}
+#labView .calendar span.bad{background:#391a32}
+#labView h4{margin:7px 0}
+body.viewer #pause,body.viewer #deskBtn,body.viewer #capitalForm,body.viewer #limitForm{display:none!important}
+@media(max-width:860px){.terminal #research{order:5;width:100%}.station .row{gap:5px}#labView .calendar{font-size:10px}}

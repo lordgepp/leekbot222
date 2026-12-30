@@ -1,0 +1,23 @@
+{
+  "name": "zec-paper-watch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node local.mjs",
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "start": "node engine/start.mjs",
+    "test": "node test.mjs && node engine/test.mjs",
+    "bundle": "esbuild engine/start.mjs --bundle --platform=node --format=esm --target=es2022 --minify --outfile=dist/railway.ts",
+    "web": "node engine/web.mjs",
+    "smoke": "node engine/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
+    "esbuild": "^0.28.2"
+  }
+}

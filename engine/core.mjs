@@ -1,0 +1,146 @@
+import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
+import {names,vector,walk,rollback} from './study.mjs'
+export const version='pace-2.0.0'
+const B=900000,day=86400000
+export const ids=Object.keys(names)
+export function fresh(){
+ const accounts=Object.fromEntries(ids.map(id=>[id,{...initial(),limits:{risk:5,daily:30,streak:3}}]))
+ accounts.P.manual={balance:2000,startingBalance:2000,position:null,trades:[]}
+ return {version,accounts,study:{current:'B',round:1,cut:0},checked:0}
+}
+export const emptyHistory=()=>Object.fromEntries(ids.map(k=>[k,[]]))
+function event(out,k,t,type,value){out.push({id:crypto.randomUUID(),k,t,type,value})}
+function log(s,t,what,detail){
+ s.log.unshift({t,what,detail});s.log.length=Math.min(50,s.log.length)
+}
+function miss(out,k,s,t,reason,pace){
+ const key=Math.floor(t/B)+'/'+reason
+ s.reason=reason
+ if(s.missed===key)return
+ s.missed=key
+ const msg=(pace!=null?pace.toFixed(4)+'× · ':'')+reason
+ event(out,k,t,'skip',{reason,pace})
+ log(s,t,'Skipped',msg)
+}
+export function quoteOK(q,t){
+ return q&&['ts','last','bid','ask','mt','mark'].every(k=>Number.isFinite(q[k])&&q[k]>0)&&q.ask>=q.bid&&[q.ts,q.mt].every(x=>t-x>=-2000&&t-x<18000)
+}
+function context(packet,a,t){
+ const f=[],end=Math.floor(t/B)*B
+ let pattern=''
+ for(let i=0;i<4;i++){
+  const ms=[day,3600000,1800000,B][i]
+  try{
+   let arr=candles(packet.sets[i],ms,Math.floor(end/ms)*ms,60)
+   if(i===3)arr=arr.slice(1).concat(packet.live)
+   f[i]=feature(arr)
+   if(i===3)pattern=patterns(arr,f[i],a.d).setup
+  }catch{f[i]=null}
+ }
+ const aligned=f.filter(x=>x?.d===a.d).length
+ return {f,aligned,pattern,trend:f[0]?.d===a.d&&f[1]?.d===a.d&&aligned>=3,confirmation:!!pattern&&(a.candle.c-a.candle.o)*a.d>0}
+}
+function markPosition(p,q,packet,t,out,k){
+ if(!p)return
+ const last=p.observedAt||p.opened
+ if(t-last>18000)p.gap=true
+ const diff=p.d*((p.d===1?q.bid:q.ask)-p.e)/p.e
+ p.mfe=Math.max(p.mfe||0,diff);p.mae=Math.min(p.mae||0,diff)
+ for(const r of packet.settlements||[]){
+  if(r.at<=p.opened||r.at>t||r.at<=(p.fundedThrough||0))continue
+  if(last>r.at+60000)p.fundingUnknown=true
+  const quantity=p.size-(p.fills||[]).filter(f=>f.t<r.at).reduce((n,f)=>n+f.qty,0)
+  const adjustment=-p.d*quantity*q.mark*r.rate
+  p.funding=(p.funding||0)+adjustment;p.fundedThrough=r.at
+  event(out,k,t,'funding',{id:p.id,adjustment,rate:r.rate,at:r.at,estimatedMark:q.mark})
+ }
+ if(!p.nextFunding&&!packet.nextFunding)p.fundingUnknown=true
+ if(p.nextFunding&&p.nextFunding<=t&&!(p.fundedThrough>=p.nextFunding))p.fundingUnknown=true
+ if(packet.nextFunding&&packet.nextFunding>t)p.nextFunding=packet.nextFunding
+ p.observedAt=t
+}
+export function step(state,history,packet,t){
+ const out=[],q=packet.quote
+ state.checked=t
+ const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
+ let a=null
+ try{a=liveSignal(packet,t)}catch{}
+ state.signal=a?{pace:a.pace,d:a.d,source:a.setup,delta:a.delta,end:a.end}:null
+ state.error=good?null:'Stale or missing bid, ask or mark'
+ if(!good){
+  for(const k of ids)miss(out,k,state.accounts[k],t,state.error,a?.pace)
+  return out
+ }
+ state.quote=q;state.evaluated=t
+ const ctx=a?context(packet,a,t):null
+ const prev=state.paces??=[]
+ while(prev.length&&prev[0].at<t-60000)prev.shift()
+ const ref=prev.find(x=>x.at<=t-30000&&x.end===a?.end)
+ if(a&&(!prev.length||t-prev.at(-1).at>=1000))prev.push({at:t,end:a.end,pace:a.pace})
+ const acceleration=!!(ref&&a.pace>=ref.pace*1.2&&a.pace>ref.pace)
+ const market={price:q.last,spread:q.ask-q.bid,observed:(packet.tape?.buy||0)+(packet.tape?.sell||0),full:!!packet.tape?.full,pattern:ctx?.pattern,rate:packet.rate??null,acceleration,depth:packet.depth,quoteAge:t-q.ts}
+ state.market=market
+ const primary=state.accounts.P
+ const m=primary.manual,mp=m.position
+ markPosition(mp,q,packet,t,out,'M')
+ manual(primary,q,t)
+ if(mp&&!m.position)event(out,'M',t,'close',m.trades[0])
+ m.trades=m.trades.slice(0,24)
+ let closed=false
+ for(const k of ids){
+  const s=state.accounts[k],p=s.position,threshold=k==='A'?.8:k==='C'?1.2:1
+  const old=p?.fills.length
+  markPosition(p,q,packet,t,out,k)
+  execute(s,q,t,null)
+  if(p){
+   if(p.fills.length!==old)event(out,k,t,'fill',{id:p.id,...p.fills.at(-1)})
+   if(!s.position){
+    const r=s.trades[0]
+    r.duration=t-r.opened;r.quality=r.gap?'gap':r.fundingUnknown?'funding pending':'sampled'
+    history[k].push(r);event(out,k,t,'close',r);closed=true
+    s.trades=s.trades.slice(0,12)
+   }else if(a?.pace>=threshold&&a.end>p.signal.end)miss(out,k,s,t,'Already in position',a.pace)
+   continue
+  }
+  if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
+  if(s.lastDecision>=a.end){s.reason='Entry used for this candle';continue}
+  let why=primary.paused?'Emergency pause':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
+   k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
+   k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
+   k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
+  if(why){miss(out,k,s,t,why,a.pace);continue}
+  const signal={...a,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
+  execute(s,q,t,signal)
+  if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
+  const v=vector(signal,market)
+  Object.assign(s.position,{id:crypto.randomUUID(),version,account:k,leverage:50,vector:v,market,alignment:ctx.aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
+  s.missed=null
+  event(out,k,t,'open',structuredClone(s.position))
+ }
+ if(closed){
+  const review=rollback(state.study,history,t)||walk(state.study,history,t)
+  if(review){state.study.latest=review;event(out,'P',t,'review',review)}
+ }
+ return out
+}
+export function control(state,action,payload,t){
+ const s=state.accounts.P,q=state.quote,out=[]
+ let rejected
+ if(action==='pause'||action==='resume')s.paused=action==='pause'
+ else if(action==='capital'){
+  const n=payload.amount
+  if(s.position||!Number.isFinite(n)||n<1||n>1e8||s.balance+n-s.startingBalance<=0)rejected='Change capital while flat and cover prior losses'
+  else{s.balance+=n-s.startingBalance;s.startingBalance=n;s.customCapital=true}
+ }else if(action==='limits'){
+  const {risk,daily,streak}=payload
+  if(![risk,daily,streak].every(Number.isFinite)||risk<=0||risk>5||daily<=0||daily>30||streak<1||streak>3||!Number.isInteger(streak))rejected='Risk must be positive and within 5 USDT, 30 daily, 3 losses'
+  else s.limits={risk,daily,streak}
+ }else if(action==='manual'){
+  const old=s.manual.position
+  rejected=!payload.order?'Missing order':manual(s,q,t,payload.order)
+  if(!rejected)event(out,'M',t,old?'close':'open',old?s.manual.trades[0]:s.manual.position)
+ }else rejected='Unknown paper control'
+ event(out,'P',t,rejected?'rejected':'control',{action,rejected,limits:s.limits,capital:s.startingBalance})
+ log(s,t,rejected?'Rejected':'Control',rejected||action)
+ return {out,rejected}
+}

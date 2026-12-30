@@ -1,0 +1,28 @@
+import {emptyHistory,fresh,ids} from './core.mjs'
+export function storage(env=process.env){
+ const instance=crypto.randomUUID()
+ async function rpc(op,args={}){
+  const response=await fetch(env.SUPABASE_URL+'/rest/v1/rpc/leek_worker',{method:'POST',
+   headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({credential:env.WORKER_SECRET,instance,op,args}),signal:AbortSignal.timeout(10000)})
+  if(!response.ok){
+   const detail=await response.json().catch(()=>({}))
+   throw Error('Database '+op+' '+response.status+' '+(detail.code||'')+(['worker leased','stale writer'].includes(detail.message)?' '+detail.message:''))
+  }
+  return response.json()
+ }
+ return rpc
+}
+export async function restore(rpc){
+ const {state,rev}=await rpc('claim')
+ const history=emptyHistory()
+ let after=0
+ for(;;){
+  const list=await rpc('history',{after,kind:'close'})
+  for(const row of list)if(ids.includes(row.k))history[row.k].push(row.value)
+  if(list.length<250)break
+  after=list.at(-1).seq
+  await rpc('claim')
+ }
+ return {state:state||fresh(),rev,history}
+}

@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npm test && npm run web",
+  "outputDirectory": "public",
+  "build": {
+    "env": {
+      "API_ORIGIN": "https://leekbot-engine-production.up.railway.app",
+      "SUPABASE_URL": "https://biruwvbatcmenufizvcu.supabase.co",
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_krxPne7CoLxyj5szrTa1lg_W1UvmGe6"
+    }
+  }
+}

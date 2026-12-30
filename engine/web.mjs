@@ -1,0 +1,76 @@
+import fs from 'node:fs'
+import '../share.mjs'
+const read=x=>fs.readFileSync(x,'utf8')
+const {API_ORIGIN,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY}=process.env
+if(![API_ORIGIN,SUPABASE_URL].every(s=>/^https:\/\/[.a-z0-9-]+$/.test(s))||!SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_'))throw Error('Supply public origins and publishable key')
+let html=read('public/index.html')
+fs.writeFileSync('public/demo.html',html)
+function splice(a,b,insert=''){
+ const i=html.indexOf(a),j=html.indexOf(b,i+a.length)
+ if(i<0||j<0)throw Error('Missing anchor '+a)
+ html=html.slice(0,i)+insert+html.slice(j)
+}
+splice('const paperRequest=','const $=id', 'const api='+JSON.stringify(API_ORIGIN)+',authBase='+JSON.stringify(SUPABASE_URL)+',publicKey='+JSON.stringify(SUPABASE_PUBLISHABLE_KEY)+'\n')
+splice('function quote(){','let depth=null','function quote(){return state?.quote}\n')
+splice(" $('notice').textContent=formatted".replace('formatted','failed?'),"\n}",` $('notice').textContent=failed?'Shared account unreachable · retrying':!state?'Connecting to the server…':state.error|| (p?'Tracking '+direction(p.d)+' · '+p.setup+(p.gap?' · data gap':''):state.paused?'Paused':state.reason||'Scanning')
+ serverPulse()`)
+splice('async function packet()','async function call(')
+splice("$('save').onclick=", "for(const k of ['events','trades'])", "$('save').onclick=downloadHistory\n")
+splice('function snapshot(){','function option(',`function snapshot(){
+ const a=state?.observation
+ return a&&a.end===bucket(Date.now())+B?{a:{...a,setup:a.source}}:null
+}
+connected=true
+socket('business',labels.map(k=>'candle'+k))
+`)
+splice('<details id=labInfo>', '</details></div>\n<div id=setupPane>', '<details id=labInfo><summary>Strategy comparison</summary><div id=learn>See the Strategy lab below Trade history.</div>')
+splice('<div class=line><span>Risk cap','<div class=line><span>Entry</span>',`<small id=limitNote></small>
+<form id=limitForm><label>Risk<input name=risk type=number step=.01 min=.01 max=5 required></label><label>Day<input name=daily type=number step=.01 min=.01 max=30 required></label><label>Streak<input name=streak type=number min=1 max=3 required></label><button>Save caps</button></form>`)
+splice('This demo stores balances','<details><summary>How fills','The shared engine runs independently while hosting is available. Local demo accounts remain separate. ')
+html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
+ .replace('</style>',()=>read('engine/desk.css')+'</style>')
+ .replace('<div class=terminal>',()=>read('engine/panels.html')+'<div class=terminal>')
+ .replace('<div id=notice>',()=>read('engine/research.html')+'<div id=notice>')
+ .replace('function line(a,b',()=>read('engine/desk.js')+'\nfunction line(a,b')
+ .replaceAll('paperRequest(', 'serverRequest(')
+ .replace("body:action==='tick'?JSON.stringify(await packet()):null","body:null")
+ .replace('if(submitting)return;state=s;failed=false;render()',`if(submitting||s.checked<state?.checked)return;state=s;failed=false;if(s.market?.depth)useDepth(s.market.depth);render()`)
+ .replace('return p.gross+','return (p.funding||0)+p.gross+')
+ .replace("p.size-p.fee-price","p.size+(p.funding||0)-p.fee-price")
+ .replace('q===stream?', 'state?.runtime?')
+ .replace('30-lost','(s.limits?.daily??30)-lost')
+ .replace('Math.min(5,','Math.min(s.limits?.risk??5,')
+ .replaceAll('lost<30','lost<(s?.limits?.daily??30)').replaceAll('streak<3','streak<(s?.limits?.streak??3)')
+ .replace("+' / 30 USDT'","+' / '+(s.limits?.daily??30)+' USDT'").replace("+' / 3'","+' / '+(s.limits?.streak??3)")
+ .replace('No funding, depth or exchange matching engine is modeled.','Funding uses settled rates with sampled mark prices. Liquidation is approximate and order queue depth is not modeled.')
+ .replace('Keep the page active','Server monitors exits').replace('Both directions trade automatically while this page is active.', 'Both sides run on the server.')
+ .replace("line('Gap',x.gap?", "line('Trade ID',x.id)+line('Version',x.version)+line('Gross / funding',fmt(x.gross)+' / '+fmt(x.funding,4))+line('MFE / MAE',fmt(100*x.mfe)+'% / '+fmt(100*x.mae)+'%')+line('Duration',fmt(x.duration/60000,1)+' min')+line('Gap',x.gap?")
+ .replace("const a=state?.observation","const a=state?.observation")
+ .replace("const delta=closed&&a?.delta!=null?a.delta:tape?stats.buy-stats.sell:null","const delta=closed?a?.delta:state?.observation?.delta")
+ .replace('const stats=closed?', 'const stats=closed?')
+ .replace('const tape=stats&&','const tape=closed&&stats&&')
+ .replace("const b=book[end],hist=", "const b=state?.market?.observed?{full:state.market.full,buy:(state.market.observed+(state.observation?.delta??0))/2,sell:(state.market.observed-(state.observation?.delta??0))/2}:null,hist=")
+ .replace('const tape=closed&&stats&&','const tape=(closed||state?.observation?.delta!=null)&&stats&&')
+ .replace('const a=state?.observation','const a=state?.error?null:state?.observation')
+ .replace("setInterval(recoverFeeds,2500)","setInterval(refreshHistory,15000)")
+ .replace("\nrecoverFeeds()\n","\nrefreshHistory()\n")
+ .replace("const s=state,a=s.signal", "const s=state,a=s.signal")
+ .replace("if(!r.ok)throw Error();let s=await r.json();if(submitting", "if(!r.ok)throw Error();let s=await r.json();if(submitting")
+ .replace("if(!market.length&&selected==='15m'", "try{const rr=await fetch(api+'/candles?bar='+selected);const rows=await rr.json();if(g===sequence&&rows.length){market=rows.slice(-100).map(candle);draw('chart');$('chartError').textContent='Exchange chart unavailable · server archive';return}}catch{}if(!market.length&&selected==='15m'")
+ .replace("if(s?.position)reasons.push", "if(s?.reason&&!s?.position)reasons.push(s.reason);if(s?.position)reasons.push")
+
+html=html.replace("window.currentProbe=snapshot","").replace("function snapshot(){", `window.lastBar=()=>{
+ const end=bucket(Date.now())
+ if(historyData?.end!==end)return null
+ try{
+  const sets=historyData.sets.map((rows,i)=>{const ms=[96,4,2,1][i]*900000;return candles(rows,ms,Math.floor(end/ms)*ms,60)})
+  const mins=candles(historyData.mins,60000,end,15)
+  const v=analyze(sets,mins,[],end)
+  v.gates={'Volume ≥ 1×':v.f[3].rv>=1,'Daily + 1h':!!v.d&&v.f[0].d===v.f[1].d,'Three aligned':v.aligned>=3,'Pattern':!!v.setup}
+  return v
+ }catch{return null}
+}
+function snapshot(){`).replace("state=s;failed=false;if(s.market", "state=s;s.signal=window.lastBar?.();failed=false;if(s.market").replace("Entry checklist</h2>","Closed context</h2>")
+if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
+new Function(html.split('<script>')[1].split('</script>')[0])
+fs.writeFileSync('public/index.html',html)

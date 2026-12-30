@@ -1,0 +1,685 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leek's Perp Playground</title>
+<style>
+
+*{box-sizing:border-box}body{margin:0;background:#090e16;color:#eff4fd;font:16px system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1216px;margin:auto;padding:24px}header,.row,.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{border-bottom:1px solid #26313e;padding-bottom:20px}header b{letter-spacing:1.6px}.coin{background:#edba62;color:#171815;border-radius:50%;font-size:21px;padding:4px 10px;margin-right:10px}.muted,small,footer{color:#a0b1c6;font-size:14px}button{font:inherit;font-size:14px;color:#d8e3f2;background:#192536;border:1px solid #344359;border-radius:8px;padding:9px 14px;cursor:pointer}button:hover,button.active{color:#71eed1;border-color:#4fc0ae;background:#153232}button:disabled{opacity:.5}.ok{color:#64e3bf}.bad{color:#ff8a93}.warn{color:#f0bf73}h1{font-size:clamp(24px,3vw,34px);margin:0;letter-spacing:-1px}h2{font-size:17px;margin:0 0 16px}p{margin:8px 0;line-height:1.5}.hero{padding:26px 0}.hero strong{font-size:34px}.grid,.stats{display:grid;gap:14px;grid-template-columns:1.65fr 1fr;margin-bottom:14px}.stats{grid-template-columns:repeat(4,1fr)}section{min-width:0;padding:20px;border:1px solid #243143;border-radius:14px;background:#101925}.stats b{display:block;font-size:23px;margin-top:8px}canvas{width:100%;height:300px;display:block;margin:10px 0}.line{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #253142;font-size:15px}.line span:last-child{text-align:right}#city{height:213px;margin:0}.chip{font:13px ui-monospace,monospace;letter-spacing:1px;padding:6px 10px;border:1px solid #475268;border-radius:6px}#notice{background:#192331;border-left:3px solid #70e1c2;padding:12px 16px;margin-bottom:15px;font-size:15px;border-radius:4px}#reason{line-height:1.55}.scroll{max-height:360px;overflow:auto}#book{margin-bottom:14px}footer{padding:10px 0 26px;line-height:1.6}.metric{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.metric span{font-size:14px;color:#9facbe}.metric b{display:block;color:#e3ebf5;font-size:17px;margin-top:3px}.title small{display:block;margin-top:6px}summary{cursor:pointer;padding:12px 0;color:#bfcee1}a{color:#6ee4c2}#journal .line{display:grid;grid-template-columns:1fr 1fr 2fr}#price{letter-spacing:-1px}.tabs button{padding:7px 10px}#tip{font:13px monospace;color:#b6c5da;min-height:30px}
+@media(max-width:800px){main{padding:14px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:9px}section{padding:15px}.stats b{font-size:20px}.hero{padding:18px 0}.hero strong{font-size:29px}canvas{height:255px}header b{font-size:14px}.coin{font-size:17px}#journal .line{grid-template-columns:1fr 1fr}#journal .line span:last-child{grid-column:1/-1;text-align:left}.title{width:100%}.tools{gap:8px}}
+#historyPanel summary{font-size:18px;color:#70e2bf;font-weight:650;padding:0}#historyPanel[open] summary{margin-bottom:16px}
+#historyCount,#context{line-height:1.6;margin:12px 0}#pastChart{cursor:crosshair}#scrub{width:100%;accent-color:#68dfbd}#historyPanel select,#historyPanel input:not([type=range]){font:inherit;padding:8px 10px;background:#192536;color:#eef3fc;border:1px solid #344359;border-radius:8px;color-scheme:dark;max-width:100%}#candleInfo{grid-template-columns:repeat(6,minmax(0,1fr))}#historyPanel button{font-size:15px}#barRead{color:#edbf6a}
+@media(max-width:700px){#candleInfo{grid-template-columns:repeat(2,1fr)}#historyPanel .tools{justify-content:flex-start}#historyPanel input:not([type=range]){width:100%}}
+
+:root{color-scheme:dark;--lime:#c2ff68;--aqua:#53eac5;--red:#ff7295;--lav:#bb9bff;--line:#2c293e}body{background:radial-gradient(ellipse at 80% 0,#24184280,transparent 48%),#080811;color:#f6f5ff;font-family:Inter,system-ui,sans-serif}main{max-width:1440px;padding:20px 3.5vw}section{border-color:var(--line);background:linear-gradient(130deg,#171627,#100f1d 70%);border-radius:16px;padding:21px;min-width:0}header{border:0;padding:0 0 18px}header b{font:700 13px monospace;letter-spacing:2px}.logo{width:43px;height:43px;filter:drop-shadow(0 0 6px #a57bff42)}button,select,input{font:inherit;font-size:14px;border-radius:8px;background:#211f33;color:#e6dff8;border:1px solid #39364b;padding:10px 14px;max-width:100%}button:hover,button.active{color:var(--lime);background:#242f20;border-color:#9bbc63}.chip{border-radius:7px;border-color:#4c406c;background:#241f37;color:#d2bcff;font-size:12px;font-weight:700;letter-spacing:1.2px}small,footer,.muted{color:#ada8c4;font-size:14px}.ok{color:var(--aqua)}.bad{color:var(--red)}.line{border-color:var(--line)}.eyebrow{font:700 12px monospace;color:var(--lav);letter-spacing:1.7px;text-transform:uppercase}
+.banner{position:relative;isolation:isolate;overflow:hidden;border:1px solid #443367;border-radius:18px;background:linear-gradient(105deg,#1e1734 0%,#241841 47%,#4b2581 100%);padding:28px 32px}.banner h1{font:1000 italic clamp(30px,4.6vw,65px)/.95 Arial,sans-serif;letter-spacing:-.064em;text-transform:uppercase;margin:9px 0 0}.banner h1 em{color:#bc86ff;font-style:italic}.hero{padding:20px 2px}.hero strong{font-size:29px;letter-spacing:-1px}.hero b{font-size:18px}.hero .tools{gap:18px}#feed{font:600 14px monospace}.hero .coin{margin:0;font-size:20px}.smallcaps{font:600 12px monospace;color:#a59ebf;letter-spacing:1.5px}.deck{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(330px,1fr);gap:16px;margin-bottom:16px}#chart{height:clamp(300px,28vw,405px);cursor:crosshair;margin-bottom:5px}.chartBox{display:flex;flex-direction:column}.plot{flex:1;display:grid;align-items:center}.range{display:flex;flex-wrap:wrap;gap:3px;border-bottom:1px solid var(--line);padding:14px 0 11px}.range button{padding:8px 10px;font:600 14px monospace;background:transparent;border-color:transparent;color:#b7aecb}.range button.active{background:#493665;color:#e5d3ff;border-color:#7961aa}#tip{line-height:1.55;color:#d5cbea}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;font-size:14px;color:#bbb4d1}input{width:100%;font-size:16px;margin-top:7px;background:#0e0c19}.side{margin:16px 0}.side button{font-weight:700}.side #buy.active{color:var(--aqua);border-color:#45bea1;background:#163333}.side #sell.active{color:var(--red);border-color:#b95370;background:#412031}.action{width:100%;padding:14px 6px;font-weight:800;font-size:16px;color:#061811;background:var(--aqua);border:0}.action.sell{background:var(--red);color:#220e1c}.action:hover{background:#f0f6ff;color:#151124}.ticket .line{padding:7px 0;font-size:14px}.ticket .line span:first-child,#details .line span:first-child{color:#b3aec6}.ticket input{padding:11px}.ticket h2{margin:0}.ticket .metric{margin-top:0}#preview{margin:15px 0 12px}.ticket p{font-size:14px}#note{margin-bottom:0}.stats b{font-size:21px}.subhead{margin:26px 0 14px}.subhead h2{margin:0;font-size:22px;letter-spacing:-.6px}#notice{background:#1d1930;border-color:#ac8bfa}#manualJournal summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}#manualJournal:empty:after{content:"Closed paper trades will appear here.";color:#afa8c6;font-size:14px}#mtm{font-size:32px;font-weight:750}#chartError{color:#eebc86;font-size:14px}#city{height:214px}.grid{gap:16px}#historyPanel summary{color:var(--lav)}#manualJournal{max-height:320px;overflow:auto}#orderForm[hidden],#inTrade[hidden]{display:none}.botGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}#signals{margin-bottom:0}.botGrid .line{font-size:14px}.botGrid h2{margin-bottom:12px}.barLabel{font-size:13px;color:#aaa2bc}.ticket .asset{font-size:24px;font-weight:700;margin:6px 0}.ticket small{font-size:13px}button:focus-visible,input:focus-visible{outline:2px solid var(--lav)}a{color:var(--lime)}#orderNote:empty{display:none}#manualCount{font-size:14px;color:var(--lav)}.chartBox h2{margin:0}#heroStatus{text-align:right}
+@media(max-width:990px){.deck{grid-template-columns:1fr 324px}.botGrid{grid-template-columns:1fr 1fr}.botGrid section:first-child{grid-column:1/-1}.range button{padding:8px}.banner h1{font-size:46px}main{padding:16px}}
+@media(max-width:800px){main{padding:12px}.deck,.botGrid{grid-template-columns:minmax(0,1fr);gap:12px}.banner{padding:20px 15px}.banner h1{font-size:clamp(29px,8vw,46px)}.hero{padding:14px 0;gap:6px}.hero strong{font-size:25px}.hero .tools{gap:8px}#heroStatus{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between}header{padding:3px 0 14px}header b{font-size:12px}.range{display:grid;grid-template-columns:repeat(5,1fr);padding:8px 0}.range button{padding:8px 0}#chart{height:260px}.stats section{padding:12px}.stats b{font-size:19px}section{padding:15px}.banner .eyebrow{font-size:10px}#feed{font-size:13px}#stamp{font-size:12px}.chip{font-size:11px}.ticket .split{gap:8px}#tip{font-size:12px}#orderForm{scroll-margin-top:10px}}
+.deskTabs,.choose{display:flex;gap:6px}.deskTabs{margin:0 0 15px;border-bottom:1px solid #39344e;padding-bottom:10px}.deskTabs button,.choose button{font-weight:750;padding:11px 18px}.deskTabs button[aria-pressed=true],.choose button[aria-pressed=true]{background:#443364;color:#fff;border-color:#a788e7}#setupBtn{letter-spacing:1px;color:var(--lime);border-color:#819957}#setupBtn[aria-pressed=true]{color:#141620;background:var(--lime)}#seeLong[aria-pressed=true]{color:var(--aqua);background:#153436;border-color:#3c9}#seeShort[aria-pressed=true]{color:var(--red);background:#3d1e30;border-color:#d65d83}
+.checkpoint{margin:18px 0 10px;padding:16px;background:linear-gradient(105deg,#362657,#1b1932);border-radius:12px}.checkpoint strong{display:block;font:700 21px monospace;color:var(--lime)}#setupHeadline{font-size:21px}#setupStatus,#setupHint,.checkGrid small{display:block;color:#bfbcd3;font-size:13px;margin-top:5px;line-height:1.4}.checkGrid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:16px}.checkGrid>div{background:#100f1e;border:1px solid var(--line);border-radius:14px;padding:16px}.checkGrid h3{margin:0 0 12px;color:var(--lav);font-size:15px;letter-spacing:1px}.checkItem{display:grid;grid-template-columns:1fr auto 27px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:11px 0;font-size:14px}.checkItem b{text-align:right;font:600 14px monospace;max-width:185px}.checkItem i{border:1px solid currentColor;border-radius:7px;background:#ffffff08;text-align:center;font:700 17px/25px system-ui}.checkItem small{grid-column:1/-1;margin:-5px 0 0}.checkGrid .wait{color:#efc56d}.checkGrid .bad{color:var(--red)}.checkGrid .ok{color:var(--aqua)}
+@media(max-width:800px){.checkGrid{grid-template-columns:1fr}.deskTabs button,.choose button{font-size:13px;padding:10px 12px}.deskTabs button:last-child{flex:1}.choose{width:100%}.choose button{flex:1}.checkGrid>div{padding:12px}.checkItem{font-size:13px;gap:8px}.checkItem b{max-width:130px;font-size:13px}#setupPane section{padding:10px}.checkpoint{padding:11px}#setupHeadline{font-size:17px}}
+main.compact{padding-block:6px;max-width:1300px}
+.compact .banner{display:none}.compact header{padding:0 0 3px;border:0}.compact header .logo{width:22px;height:22px}.compact header b,.compact header .chip{font-size:10px}.compact header .chip{padding:2px 6px}
+.compact .hero{padding:5px 0 8px}.compact .hero strong{font:800 25px monospace;color:var(--lime)}
+.compact .deskTabs{margin-bottom:6px;padding-bottom:6px}
+.compact button{padding:6px 12px;font-size:13px}
+#setupPane section{padding:10px}
+#setupPane .checkpoint{margin:8px 0 4px;padding:7px 11px;display:grid;grid-template-columns:1fr auto}
+#setupHeadline{font-size:17px}#setupStatus,#setupHint{font-size:12px;margin:0}.micro{gap:3px}.micro button{color:var(--lav);font-size:12px;white-space:nowrap;padding:4px 9px}
+.checkGrid{gap:8px;margin:6px 0}.checkGrid>div{padding:6px 11px;border-radius:9px}
+.checkGrid h3{font:700 12px system-ui;margin:0 0 4px;text-transform:uppercase}
+.checkItem{padding:4px 0;gap:5px;grid-template-columns:minmax(0,1fr) auto 20px;font-size:13px}
+.checkItem i{font:900 15px/18px system-ui;border-radius:5px}.checkItem b{font:700 15px/20px monospace;color:#d6f3ff;max-width:none}
+.checkItem b.ok,.checkItem b.bad,.checkItem b.wait{background:#ffffff06;border-radius:4px;padding:0 5px}
+.checkItem small{font-size:12px;margin:0}
+#setupPane:not(.rules) .checkItem small{display:none}
+.legend{font-size:11px}.tape{display:flex;justify-content:space-between;font:700 13px monospace;padding:4px 0;gap:4px;flex-wrap:wrap}
+#setupFlow .split{display:block;height:4px;background:var(--red);border-radius:8px;overflow:hidden;margin-bottom:4px}#setupFlow .split div{background:var(--aqua);height:100%}
+#setupPane .row:first-child{gap:4px}
+@media(min-width:690px){.checkGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.choose{width:auto}.choose button{flex:auto}}
+@media(max-width:689px){.compact .hero strong{font-size:19px}.compact #heroStatus{font-size:12px}.compact #stamp{font-size:11px}
+.compact .choose{width:auto;gap:3px}.compact .choose button{padding:7px 6px;white-space:nowrap;font-size:12px}
+#setupPane section{padding:6px}.compact{padding-inline:6px}.checkGrid>div{padding:5px 8px}.checkGrid{gap:5px}
+.checkItem{font-size:12px;padding:3px 0}.checkItem b{font-size:14px}.checkpoint small{font-size:11px}
+#setupHint{flex:1}#setupHeadline{font-size:15px}.compact .hero{gap:3px}.checkItem b{max-width:162px}.legend{display:block}}
+header b{color:#fff1da}header b span{color:#c291ff}
+header .tools{gap:10px}
+.banner{background:linear-gradient(105deg,#140c28,#2a1061 66%,#491a80);border-color:#593984}
+.banner:before{content:"";position:absolute;inset:0;background:url(data:image/webp;base64,TREE_WEBP) no-repeat right center/auto 100%;z-index:-1;left:auto;aspect-ratio:3/1;height:100%;width:auto;mask-image:linear-gradient(to right,transparent,#000 31%)}
+.banner h1{color:#fff3dc;text-shadow:0 3px 1px #120525,0 5px 22px #12052588}
+.banner .eyebrow{color:#d8bbfc}
+@media(max-width:800px){.banner:before{right:max(-6%,-40px)}.banner .eyebrow{font-size:9px}.logo{width:35px;height:35px}header b{letter-spacing:1px}}
+@media(max-width:560px){.banner:before{right:max(-11%,-36px);mask-image:linear-gradient(to right,transparent 15%,black 48%)}.banner h1{font-size:7.2vw}.banner{padding:20px 13px}.banner .eyebrow{letter-spacing:1px}header{gap:4px}header .tools{gap:6px}header b{font-size:11px}header .chip{font-size:9px;letter-spacing:.55px;padding:4px 6px}}
+
+.banner .friends{display:block;position:absolute;right:0;bottom:0;height:100%;width:auto;pointer-events:none;z-index:-1}
+@media(max-width:800px){.banner .friends{right:max(-6%,-40px)}}
+@media(max-width:560px){.banner .friends{right:max(-11%,-36px)}}
+@media(max-width:800px){.banner{padding-bottom:40px}.banner .friends{height:81%}}@media(max-width:560px){.banner{padding-bottom:43px}.banner .friends{height:auto;width:min(111%,455px);right:max(-10%,-36px)}}
+
+.banner .canopy{position:absolute;bottom:0;right:0;height:100%;width:auto;pointer-events:none;z-index:-1}
+@media(max-width:800px){.banner .canopy{right:max(-6%,-40px)}}
+@media(max-width:560px){.banner .canopy{right:max(-11%,-36px)}}
+#blockers{font-size:13px;margin:5px 0;color:#e7dffa}#blockers summary{color:var(--lav);font-weight:700}#blockText{line-height:1.5;white-space:pre-line;padding:6px 0}.pressure{display:grid;grid-template-columns:minmax(0,1fr) 20px;gap:10px;align-items:center;padding:0 0 4px}.pressure i{text-align:center;font:900 15px/18px system-ui;border-radius:5px;border:1px solid currentColor}.checkGrid .optional .bad{color:#ada8c4}.ruleNote{font-size:12px;color:#ccc2df;padding:4px 0 7px}
+#botStrip{padding:8px 10px;border:1px solid #43315a;background:#1e1832;border-radius:10px;font:600 13px monospace;gap:6px}#botStrip button{padding:4px 9px;color:var(--lime)}#labInfo{font-size:12px;color:#cbb4f5;margin:5px 1px 9px}#learn{line-height:1.5;padding:6px}
+main{max-width:1840px;padding:12px 1.6vw}
+header{padding:0 0 9px}.logo{width:33px;height:33px}
+@media(min-width:801px){.banner{padding:13px 22px}.banner h1{font-size:clamp(32px,3vw,49px);margin-top:5px}.banner .eyebrow{font-size:10px}}
+.hero{padding:12px 3px}.hero strong{font-size:25px;color:var(--lime)}
+.terminal{display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,28vw,442px);align-items:start;gap:10px;margin-bottom:10px}
+.marketSide,.rail,.terminal section{min-width:0}.marketGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(211px,18vw,296px);gap:9px}
+.terminal section,.rail{padding:13px;border-radius:13px;margin:0}
+.terminal h2{font-size:16px;margin:0}.chartBox .range{gap:1px;padding:9px 0;display:flex;flex-wrap:wrap}.chartBox .range button{padding:7px clamp(5px,.5vw,10px);font-size:13px}
+.chartBox .plot{position:relative;min-height:clamp(310px,44vh,540px)}.chartBox #chart{position:absolute;inset:0;height:100%;width:100%;margin:0}
+#tip{font-size:12px;min-height:36px}.rail{border:1px solid #37304e;background:#121121;position:sticky;top:8px;max-height:calc(100dvh - 16px);overflow:auto;scrollbar-width:thin;scrollbar-color:#59447d transparent}
+.rail .deskTabs{margin:0 0 8px;padding-bottom:8px}.rail button{font-size:12px;padding:7px 9px}.rail .deskTabs button{flex:1;white-space:nowrap}
+.rail #setupPane section,.rail .ticket{background:none;padding:0;border:0}.rail .checkGrid{grid-template-columns:minmax(0,1fr);gap:6px}.rail .checkItem{padding:2px 0;font-size:12px}.rail .checkItem b{font-size:13px}
+.rail .choose{flex:1;width:auto;gap:3px}.rail .choose button{flex:1;padding:7px 4px;white-space:nowrap}
+.rail #setupPane .row:first-child{gap:5px}.rail #setupHeadline{font-size:15px}.rail .checkpoint small{font-size:10px}.rail .checkpoint strong{font-size:17px}
+.rail .ruleNote,.rail #setupStatus,.rail #setupHint{font-size:11px}
+#botConfig{padding:8px;border-radius:9px;background:#211b37;margin-bottom:9px}#botConfig summary{color:var(--lav);font-weight:700;font-size:13px}#botConfig .line{font-size:12px;padding:5px 0}
+#botConfig .row{gap:4px}#botConfig .row>details{flex:1}#botConfig #pause{color:var(--lime)}#labInfo{margin:7px 0 0}
+#botStrip{margin:0 0 8px;padding:7px 10px}
+.depth{display:flex;flex-direction:column;gap:7px}.depth small{font:12px monospace}
+.depthRow{display:flex;position:relative;justify-content:space-between;padding:4px;font:600 13px monospace;border-radius:3px}.depthRow span{color:#e2e0ef}
+#depthBody{display:flex;flex-direction:column;justify-content:space-around;flex:1}.spread{padding:10px 3px 8px;border-block:1px solid var(--line);font:600 13px monospace}.spread b{display:block;font-size:20px;color:var(--lime);margin-bottom:3px}
+#positionsPanel{margin-top:9px}.positions{display:grid;grid-template-columns:1.3fr repeat(3,1fr) 1.25fr 1fr 1fr;gap:8px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:9px;font:600 14px monospace}
+.positions small{display:block;font:12px system-ui;color:#afa9c4;margin-bottom:5px}.positions span{min-width:0;overflow-wrap:anywhere}.positions em{display:block;font-size:12px;font-style:normal}.noPos{font-size:13px;margin-top:9px;color:#bfb6d2}
+.terminal .stats{margin:9px 0;gap:7px}.terminal .stats section{padding:10px}.stats small{font-size:12px}.terminal .stats b{font-size:18px}
+.terminal #book{margin:8px 0}.terminal #notice{font-size:12px;margin:8px 0;padding:8px}.terminal .scroll{max-height:210px}
+@media(max-width:1120px){.marketGrid{grid-template-columns:1fr}.depth{display:none}.positions{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:860px){.terminal{display:flex;flex-direction:column}.rail,.marketSide{width:100%}.rail{position:static;max-height:none;overflow:visible}.marketSide{display:contents}.marketGrid,#positionsPanel,#botStrip,.terminal #notice,.terminal .stats,.terminal #book,.terminal .mine{width:100%}.marketGrid{order:1;grid-template-columns:minmax(0,1fr)}#positionsPanel{order:2;margin-top:0}.rail{order:3}.terminal .stats,.terminal #notice,.terminal #book,.terminal .mine{order:4}.terminal .stats{grid-template-columns:repeat(2,1fr)}.chartBox .plot{min-height:260px}.chartBox .range button{padding:5px;font-size:12px}.positions{grid-template-columns:repeat(3,1fr);font-size:13px}.terminal section,.rail{padding:10px}.terminal #botStrip{margin-bottom:0}.terminal .chartBox .range{display:grid;grid-template-columns:repeat(5,1fr)}.rail .choose button{font-size:11px}.hero{padding:8px 0}.hero strong{font-size:21px}}
+#summaryLine{font:600 12px monospace;color:#cbafff;margin:9px 0}#journal summary{font:600 13px monospace;padding:7px 0}#book button{padding:6px 9px;font-size:12px}
+#capitalForm{margin-top:9px;padding-top:7px;border-top:1px solid #443656}#capitalForm input{width:108px;font:14px monospace;padding:7px;background:#121020;border-radius:6px;border:1px solid #544273;color:white}
+#capitalForm small{font-size:11px;display:block;margin-top:5px}#capitalForm label{font-size:12px}
+@media(max-width:860px){.terminal #book{order:3;margin:0}}
+</style><main>
+<header><div class=tools><svg class=logo role=img aria-label="3 6 9 · circle, triangle and infinity" viewBox="0 0 100 100" fill="none" stroke-linejoin="round">
+<defs><linearGradient id=violet x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#f2dbff"/><stop offset="1" stop-color="#a575ff"/></linearGradient></defs>
+<circle cx="50" cy="50" r="45" fill="#211439" stroke="url(#violet)" stroke-width="4"/>
+<path d="M50 5 89 72.5H11Z" stroke="#cea3ff" stroke-width="4.6"/>
+<path d="M50 50C36 31 15 31 15 50S36 69 50 50 85 31 85 50 64 69 50 50Z" stroke="#fcf0ff" stroke-width="5"/>
+<g fill="#fcda91"><circle cx="50" cy="5" r="4.8"/><circle cx="89" cy="72.5" r="4.8"/><circle cx="11" cy="72.5" r="4.8"/></g></svg><b>PERP <span>PLAYGROUND</span></b></div><span class=chip>SIMULATION ONLY</span></header>
+<div class=banner><div class=eyebrow>the zec perpetual prince</div><h1>Leek's Perp<br><em>Playground</em></h1><svg class="canopy" viewBox="0 0 2160 720" fill="none" stroke="#20142e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Takopi nestled in the leaves and BMO waving from the rope bridge">
+<g transform="translate(1262 124) rotate(-7)">
+<title>Takopi</title>
+<ellipse cy="47" rx="54" ry="10" fill="#15334b" opacity=".48" stroke="none"/>
+<path fill="#ff9ebb" d="M-34 29C-87-8-53-64 0-64C57-64 83-3 37 29Q63 27 51 43Q42 52 28 46Q22 59 0 46Q-29 60-32 46Q-57 50-55 34Q-54 29-34 29Z"/>
+<path fill="#dc739e" stroke="none" d="M39-47Q79-8 33 27L22 27Q62-1 39-47"/>
+<path d="M-32 46Q-32 39-24 36M28 46Q27 40 19 37" stroke-width="3"/>
+<path d="M-18-19v1M12-19v1" stroke-width="7"/>
+<path d="M0-11Q-9-14-5-6Q-9 1 0-2" stroke-width="3.2"/>
+<path d="M-38-36Q-32-44-23-46" stroke="#ffd7dd" stroke-width="5"/>
+</g>
+<g transform="translate(1558 218) rotate(6)">
+<title>BMO</title>
+<path d="M-17 39Q-24 58-13 72L-21 74M16 40L19 64L29 65M-40 9Q-59 16-49 43M39 7Q61 9 59-22" stroke-width="14"/>
+<path d="M-17 39Q-24 58-13 72L-21 74M16 40L19 64L29 65M-40 9Q-59 16-49 43M39 7Q61 9 59-22" stroke="#29b59e" stroke-width="7"/>
+<path fill="#32c6b0" d="M54-20L49-30Q49-36 55-31L59-27L61-37Q67-40 67-32L66-23Q61-15 54-20Z" stroke-width="3"/>
+<rect x="-42" y="-57" width="84" height="105" rx="10" fill="#33cbb2"/>
+<rect x="-34" y="-48" width="68" height="49" rx="7" fill="#c6f8d6"/>
+<path d="M-19-29v3M18-29v3" stroke-width="6"/>
+<path d="M-9-22Q0-11 10-22"/>
+<path d="M-31 10H-3" stroke-width="6"/>
+<path fill="#ffe565" stroke-width="2.5" d="M-24 19H-16V25H-9V33H-16V40H-24V33H-31V25H-24Z"/>
+<circle cx="19" cy="31" r="9" fill="#ff495d" stroke-width="2.5"/>
+<circle cx="30" cy="15" r="5" fill="#afe549" stroke-width="2"/>
+<path fill="#41bcff" stroke-width="2" d="M9 6L16 18H2Z"/>
+</g>
+</svg>
+<svg class="friends" viewBox="0 0 2160 720" fill="none" stroke="#170f24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Alphonse Elric, Edward Elric, Kaneki, Jake, Finn, Itachi, Lucki and Juice WRLD in the grass at the Tree Fort">
+<g stroke="none" fill="#142836" opacity=".6">
+<ellipse cx="1115" cy="689" rx="64" ry="10"/><ellipse cx="1231" cy="686" rx="74" ry="12"/><ellipse cx="1551" cy="685" rx="77" ry="12"/>
+</g>
+<g fill="#142836" stroke="none" opacity=".62">
+<ellipse cx="696" cy="683" rx="81" ry="12"/><ellipse cx="847" cy="690" rx="66" ry="10"/>
+</g>
+<g transform="translate(696 590)">
+<title>Alphonse Elric</title>
+<path fill="#eee9ff" d="M11-58Q53-95 65-42L54-50L61-17L50-25L49-9Q43-56 17-48Z"/>
+<path fill="#434b6f" d="M-52 10L-66 75L-35 90H45L68 63L51 4Z"/>
+<path fill="#8999be" d="M-49 1L-33-10H33L49 1L37 57L0 69L-37 57Z"/>
+<path fill="#cbd6ed" d="M-43 9L0 19L43 9L31 37L0 48L-31 37Z"/>
+<path fill="#7282a9" d="M-38 3L-57-17L-57 0L-81-8L-70 18L-76 32L-44 40L-35 17ZM38 3L57-17L57 0L81-8L70 18L76 32L44 40L35 17Z"/>
+<path fill="#a6b5d6" d="M-73 40L-44 34L-30 61L-55 76L-71 67ZM73 40L44 34L30 61L55 76L71 67Z"/>
+<path fill="#b9c6df" d="M-45 74L-21 55L0 61L23 55L51 74L27 94L1 84L-30 94Z"/>
+<path fill="#657399" d="M-45-40L-34-66L-9-77L15-76L40-59L44-26L29 4L0 14L-32 2Z"/>
+<path fill="#bccae7" d="M-41-46L-32-63L0-76L30-65L43-47L8-34L0-25L-10-36Z"/>
+<path fill="#dadff2" d="M-9-52L0-97L10-52L0-37Z"/>
+<path fill="#181527" d="M-35-39L-3-26L36-39L27-17L0-11L-27-17Z"/>
+<path d="M-25-30L-13-24M25-30L13-24" stroke="#ff566d" stroke-width="6"/>
+<path fill="#97a8c9" d="M-25-13L0-21L25-13L17 4L0 11L-18 4Z"/>
+<path d="M-10-8V0M0-11V3M10-8V0" stroke-width="3"/>
+<path d="M-57 12L-51 22H-63Z" stroke="#831e48" stroke-width="3"/>
+</g>
+<g transform="translate(847 616)">
+<title>Edward Elric</title>
+<path d="M-28-42Q-51-18-43 8L-55 31L-50 43" stroke-width="19"/>
+<path d="M-28-42Q-51-18-43 8L-55 31L-50 43" stroke="#f9b92b" stroke-width="13" stroke-dasharray="10 3"/>
+<path fill="#d9293c" d="M-31-3Q-57 0-54 25L-63 66L-27 71H44L65 69L49 16L32-5Z"/>
+<path fill="#232033" d="M-21 3H22L29 53L-21 59Z"/>
+<path d="M-25 4L-15 41M24 4L16 42" stroke="#ffdac0" stroke-width="4"/>
+<path fill="#30283a" d="M-39 41Q-60 51-42 68L-18 76L0 70L26 77L52 63Q57 41 38 39L0 55Z"/>
+<path fill="#a4b6d0" d="M-51 22L-32 14L-15 39L-29 53L-46 41Z"/>
+<path d="M-43 32L-26 24M-37 39L-21 32" stroke-width="3"/>
+<path fill="#ffce94" d="M25 37Q32 27 41 36Q50 52 33 52Q20 51 25 37Z"/>
+<ellipse cy="-22" rx="39" ry="38" fill="#ffdaaa"/>
+<path fill="#ffce32" d="M-42 0L-50-30L-39-60L-9-73L3-67L22-71L44-52L51-18L39 2L29-30L24-19L8-51L2-31L-7-17L-9-45L-30-15L-26-33Z"/>
+<path d="M0-66Q-7-95 16-86" stroke="#ffcf30" stroke-width="6"/>
+<path d="M-24-18L-13-15M11-15L23-18M-16-11v4M15-11v4" stroke-width="5"/>
+<path d="M-6 3Q0 6 9 0" stroke-width="3"/>
+</g>
+<!-- Jake -->
+<g transform="translate(1113 646)" fill="#ffba29">
+<path d="M-28 28Q-57 30-49 10Q-42 4-40 16L-26 12"/>
+<path d="M-36-19Q-59-16-54 7Q-49 20-39 5L-31 0M34-19Q51-22 51 3Q42 17 35 1"/>
+<path d="M-41 10Q-45-41 0-41Q41-41 41 6Q44 42 0 42Q-41 45-41 10Z"/>
+<path d="M-28 27Q-40 47-23 45L-11 40M26 28Q41 47 23 45L15 40"/>
+<circle cx="-15" cy="-12" r="15" fill="#24192a"/><circle cx="20" cy="-12" r="15" fill="#24192a"/>
+<g fill="#fffdf5" stroke="none"><circle cx="-13" cy="-14" r="10"/><circle cx="22" cy="-14" r="10"/></g>
+<path d="M-6 6Q2 23 12 6" fill="#561d2e"/>
+<path d="M-15 5Q-14-8 2-7Q19-7 19 6Q16 16 9 7L4 2L-5 8Q-15 15-15 5Z"/>
+<ellipse cx="3" cy="-3" rx="7" ry="4" fill="#211424"/>
+<path d="M-37 13Q-23 30-12 21M36 15Q22 30 12 23" fill="none"/>
+</g>
+<!-- Finn -->
+<g transform="translate(1228 618)">
+<ellipse cx="-34" cy="13" rx="25" ry="40" fill="#599c44"/><path d="M-52 20Q-66-15-36-24L-25 17Z" fill="#a5d854"/>
+<path d="M-29 22L-32 48L-4 56L22 48L28 22Z" fill="#2056ac"/>
+<path d="M-20 49L-38 63L-54 52M15 47L32 63L47 54" stroke-width="15"/><path d="M-20 49L-38 63L-54 52M15 47L32 63L47 54" stroke="#ffdbb4" stroke-width="8"/>
+<path d="M-45 58L-50 53M40 59L45 55" stroke="white" stroke-width="12"/>
+<path d="M-49 52Q-51 38-61 45Q-69 53-55 65L-46 59ZM43 51Q46 37 56 44Q65 51 52 64L42 58Z" fill="#181728"/>
+<path d="M-32 0L-30 35Q-4 44 28 34L26 1Z" fill="#32bcf8"/>
+<path d="M-29 5L-25 30M24 4L22 28" stroke="#75b846" stroke-width="7"/>
+<path d="M-32 12Q-52 33-23 42M29 12Q47 30 20 42" stroke-width="15"/><path d="M-32 12Q-52 33-23 42M29 12Q47 30 20 42" stroke="#ffdab7" stroke-width="8"/>
+<path d="M-44-49Q-46-75-34-75Q-24-75-24-60Q0-65 25-60Q24-76 35-75Q46-74 43-46L42-6Q32 16-3 14Q-43 13-44-11Z" fill="#fffcf6"/>
+<ellipse cx="1" cy="-23" rx="35" ry="24" fill="#ffdfbd" stroke-width="3"/>
+<path d="M-19-25v2M19-25v2" stroke-width="6"/><path d="M-7-19Q0-10 8-19" stroke-width="3"/>
+</g>
+<!-- Itachi -->
+<g transform="translate(1556 606)">
+<path d="M-33-33Q-50 23-63 41Q-33 40-21 25M36-26Q46 20 54 31L29 27" fill="#161427"/>
+<path d="M-39-5Q-51-72 0-73Q52-70 39 0L27 18L-31 21Z" fill="#242135"/>
+<path d="M-32-31L-29 0Q-4 41 26 1L31-30Z" fill="#efbfaa"/>
+<path d="M-34-48Q-4-54 32-47L31-29Q-5-34-34-29Z" fill="#a7afc0" stroke-width="3"/>
+<path d="M-9-37Q-4-49 3-43Q10-35-3-36L-1-40M4-44L10-47M-24-40L22-40" stroke-width="2.6"/>
+<path d="M-2-70Q-27-57-22-15L-33 13Q-55-59-2-70M3-70Q28-52 19-16L33 9Q52-59 3-70" fill="#19182b" stroke-width="3"/>
+<path d="M-22-20L-6-16M20-20L5-16" stroke-width="5"/><path d="M-15-15h4M11-15h4" stroke="#ff4653" stroke-width="5"/>
+<path d="M-9-10L-18 3M8-10L17 3" stroke="#8a5d61" stroke-width="2"/>
+<path d="M-39 22L-48-7L0 8L45-6L39 20Q68 35 68 65Q51 81 0 77Q-46 80-71 68Q-65 39-39 22Z" fill="#222032"/>
+<path d="M-46-5L0 9L43-4M0 10L-3 71" stroke="#c23248" stroke-width="5"/>
+<path d="M-59 48Q-24 60 23 60M52 47L-15 73" stroke="#100f1c" stroke-width="12"/>
+<g fill="#db2444" stroke="#fff0dc" stroke-width="2.6"><path id="cloudMark" d="M-44 41Q-55 28-40 27Q-33 12-21 24Q-6 23-12 38Q-19 44-26 39L-21 35Q-33 37-44 41Z"/><use href="#cloudMark" transform="translate(60 12) scale(.86)"/></g>
+<path d="M-54 68L-30 75M50 68L27 75" stroke="#484561" stroke-width="5"/>
+</g>
+<g stroke="none" fill="#142836" opacity=".58">
+<ellipse cx="983" cy="693" rx="65" ry="10"/><ellipse cx="1696" cy="688" rx="66" ry="10"/><ellipse cx="1827" cy="694" rx="67" ry="10"/></g>
+<g transform="translate(983 616)">
+<title>Ken Kaneki</title>
+<path fill="#c60a3b" d="M-22 49Q-86 35-60-51Q-55-6-26 8L-37-27Q-6-2 0 38M28 49Q69 21 52-31Q51 5 11 20Z"/>
+<path fill="#1b1b2c" d="M-48 62L-33 8L-40-5L38-4L32 7L48 61Q63 84 0 75Q-67 85-48 62Z"/>
+<path d="M-31 18L-17 45M31 18L14 45M-37 56L21 72M33 55L-20 72" stroke="#48475a" stroke-width="10"/>
+<path fill="#fbd6cc" d="M-40-34Q-40-72 0-67T38-16Q30 20 0 16T-40-34"/>
+<path fill="#141525" d="M-37-34H-3L-6-12L39-8Q34 17 0 20Q-34 16-37-10Z"/>
+<path d="M-25-2Q0 12 26-2" stroke="white" stroke-width="9"/>
+<path d="M-15-3l-3 8M-5 1v7M6 1v7M16-3l3 8" stroke-width="2"/>
+<ellipse cx="17" cy="-20" rx="13" ry="9" fill="#121020"/><circle cx="17" cy="-20" r="6" fill="#ff123b" stroke="none"/>
+<path fill="#f7f7ff" stroke-width="3" d="M-41-8L-52-49L-40-44L-48-66L-25-60L-27-80L-8-69L6-87L14-70L39-78L35-62L56-56L41-47L49-21L31-31L26-42L9-27L12-44L-10-18L-7-39L-29-20L-28-35Z"/>
+<path d="M-7 24V50" stroke="#dfd9ec" stroke-dasharray="3 5"/>
+</g>
+<g transform="translate(1696 607)">
+<title>Lucki</title>
+<path fill="#7c56c6" d="M-31 2Q-69 13-58 55L-41 66H48Q72 14 29 1L0 13Z"/>
+<path fill="#222338" d="M-42 48Q-67 38-61 69Q-51 88 4 76Q54 90 61 64Q61 39 37 49L0 61Z"/>
+<path fill="#fff4d7" d="M-54 69L-33 60L-22 73Q-54 89-54 69ZM29 61L57 71Q53 85 21 75Z"/>
+<path d="M-44 31L-24 48M42 28L26 48" stroke="#4a3381" stroke-width="11"/>
+<path d="M-26 8Q-1 63 27 7" stroke="#f6e4ab" stroke-width="5"/><path d="M-1 27l8 9-8 9-8-9Z" fill="#fff2bc" stroke-width="2"/>
+<ellipse rx="42" ry="40" cy="-20" fill="#9c5d40"/>
+<path fill="#201a29" d="M-43-7Q-59-33-45-42Q-46-62-26-60Q-12-76 5-65Q20-75 32-60Q55-60 50-39Q59-21 42-8L35-37Q0-52-36-37Z"/>
+<path stroke-width="10" d="M-42-39L-45-11M-29-52L-31-29M-12-54L-14-36M5-52L3-33M24-54L27-32M40-45L45-18"/>
+<path fill="#19172a" d="M-38-26L-5-24Q-7-5-27-10Q-37-12-38-26ZM5-24L38-26Q36-10 22-10Q6-9 5-24Z"/>
+<path d="M-6-21H6M-9 3Q-1 6 10 2"/><path d="M-31-21L-24-21M11-20L19-20" stroke="#aea3f0" stroke-width="3"/>
+<path d="M-43-3h1M43-3h1" stroke="#fff6cc" stroke-width="7"/>
+</g>
+<g transform="translate(1827 614)">
+<title>Juice WRLD</title>
+<path fill="#242235" d="M-26-1Q-56 1-55 46L-39 60L42 62Q67 5 28-1Z"/>
+<path fill="#394679" d="M-52 44Q-72 54-53 73L-6 80L50 73Q72 47 43 43L-2 60Z"/>
+<path fill="#ebecf7" d="M-54 66L-34 57L-23 72Q-57 90-54 66ZM29 58L58 72Q55 84 23 76Z"/>
+<path d="M-32 9Q-2 49 29 10" stroke="#eeeaff" stroke-width="4"/>
+<g stroke="#ffbf65" stroke-width="3.2" transform="translate(-18 32)"><path id="nine" d="M1 12Q10 9 9 3C9-4-1-3 0 3Q1 8 9 4"/><use href="#nine" x="13"/><use href="#nine" x="26"/></g>
+<ellipse rx="39" ry="39" cy="-23" fill="#995639"/>
+<path fill="#221729" d="M-42-15Q-64-49-38-56Q-39-74-14-69Q6-85 20-69Q51-73 47-49Q60-34 39-13L28-45L-29-41Z"/>
+<path stroke-width="12" d="M-35-51L-49-30L-44-6M-24-57L-29-31M-7-64L-14-37M13-61L5-31M21-58L29-36M38-51L49-32L46-12"/>
+<path stroke="#ffc768" stroke-width="10" d="M-45-19L-44-6M-29-42L-29-31M-11-48L-14-37M8-42L5-31M25-47L29-36M48-24L46-12"/>
+<path stroke-width="5" d="M-23-23l11 3M12-20l11-4M-18-15v1M18-15v1"/>
+<path d="M-12-3Q-2 10 13-4Z" fill="#fff" stroke-width="2.5"/>
+<path d="M-25-9l4 4m0-4-4 4" stroke-width="2"/>
+</g>
+<path d="M1040 690l-7-11m7 11 5-9m110 18-5-9m5 9 8-8m131-5 7-8m181 13-5-10m5 10 6-8m134 6 7-12" stroke="#203c37" stroke-width="3"/>
+</svg>
+</div>
+<div class="row hero"><div class=tools><span class=coin>Ƶ</span><b>ZEC / USDT</b><span class=chip>OKX</span><strong id=price>—</strong></div><div id=heroStatus><div id=feed>Connecting</div><small id=stamp>Waiting for exchange</small></div></div>
+<div class=terminal><div class=marketSide><div class="row" id=botStrip></div><div class=marketGrid><section class=chartBox><div class=row><h2>Price &amp; volume</h2><span id=chartInfo class=barLabel>UTC candles</span></div><div class=range id=ranges aria-label="Chart timeframe"></div><div class=plot><canvas id=chart aria-label="ZEC candlestick chart"></canvas></div><div id=tip></div><div id=chartError></div></section>
+
+<section class=depth><div class=row><h2>Order book</h2><small id=depthTime>OKX</small></div>
+<div class=row><small>Price · USDT</small><small>Contracts</small></div>
+<div id=depthBody>Connecting…</div><small>Top 5 bids &amp; asks · ZEC</small></section></div>
+<section id=positionsPanel><div class=row><h2>Positions <span id=posCount></span></h2><small>Est. net P&amp;L · USDT</small></div><div id=posRows></div></section>
+<section id=book><div class=row><b>Trade history</b><button id=save disabled>Export journal</button><div class="tools tabs"><button id=trades class=active>Closed</button><button id=events>Decisions</button></div></div><div id=summaryLine></div><div id=journal class=scroll></div></section>
+<div id=notice>Connecting to the paper engine…</div>
+<div class=stats><section><small>Bot balance</small><b id=balance>—</b></section><section><small>Closed P&amp;L</small><b id=net>—</b></section><section><small>Open P&amp;L est.</small><b id=pnl>—</b></section><section><small>Next 15m close</small><b id=clock>—</b></section></div>
+<section class=mine><div class=row><h2 style="margin:0">My trades</h2><b id=manualCount></b></div><div id=manualJournal style="margin-top:10px"></div></section>
+</div>
+<aside class=rail aria-label="Trading controls">
+<nav class=deskTabs aria-label="Trading mode"><button id=setupBtn aria-pressed=true aria-controls=setupPane>◎ LEEKBOT SETUP</button><button id=deskBtn aria-pressed=false aria-controls=deskPane>Manual trade</button></nav>
+<div id=botConfig><div class=row><details><summary>Bot settings · 50×</summary>
+<div class=line><span>Market</span><b>ZEC perpetual</b></div><div class=line><span>Min. reward / risk</span><b>3 : 1</b></div>
+<div class=line><span>Risk cap</span><b>5 USDT or 1%</b></div>
+<div class=line><span>Daily stop</span><b>30 USDT or 3 losses in a row</b></div><div class=line><span>Entry</span><b>1.0× pace · 0.4% stop</b></div>
+<form id=capitalForm><label for=capital>Starting USDT · bot only</label><div class=row><input id=capital type=number min=1 max=100000000 step=0.01 required><button>Apply</button></div><small id=capitalNote>Only while flat. Keeps P&amp;L and history.</small></form></details>
+<button id=pause disabled>Pause bot</button></div><details id=labInfo><summary>Strategy comparison · paper trials</summary><div id=learn>Collecting samples</div></details></div>
+<div id=setupPane>
+<section>
+<div class=row><div class=choose><button id=seeLong aria-pressed=true>↗ Long</button><button id=seeShort aria-pressed=false>↘ Short</button></div><div class=choose><button id=nowBtn aria-pressed=true>Live checks</button><button id=thenBtn aria-pressed=false>Last close</button></div></div>
+<div class="row checkpoint"><div><b id=setupHeadline></b><div id=setupStatus></div></div><div><small>Next 15m close</small><strong id=setupTime></strong></div></div>
+<div class="row micro"><div id=setupHint></div><button id=explain aria-pressed=false>Show rules</button></div>
+<details id=blockers><summary>Why no entry?</summary><div id=blockText></div></details><div class=checkGrid><div id=setupFlow></div><div id=setupRisk></div><div id=setupTrend></div><div id=setupPrice></div></div>
+<small class=legend>✓ Pass　× Fail　… Unconfirmed　·　Side switch only changes the view. Both directions trade automatically while this page is active.</small>
+</section>
+</div>
+<div id=deskPane hidden><section class=ticket><div class=row><h2>Manual trade</h2><span class=eyebrow>Paper</span></div><div class=row style="margin:13px 0 6px"><small>Manual balance</small><b id=cash>—</b></div>
+<form id=orderForm><div class="split side"><button id=buy type=button class=active aria-pressed=true>↗ Long</button><button id=sell type=button aria-pressed=false>↘ Short</button></div>
+<div class=split><label>Margin · USDT<input type=number id=amount min=1 step=.01 value=50 required></label><label>Leverage · ×<input type=number min=1 max=50 step=1 id=leverage value=50 required></label></div>
+<div class=split style="margin-top:12px"><label>Stop loss<input type=number id=stop min=.01 step=.01 placeholder="Optional"></label><label>Take profit<input type=number id=profit min=.01 step=.01 placeholder="Optional"></label></div>
+<div id=preview></div><button id=place class=action disabled>Open paper long</button></form>
+<div id=inTrade hidden><p id=sideName class=eyebrow></p><small>Estimated net P&amp;L · USDT</small><div id=mtm>—</div><div id=tradeInfo></div><button id=exit class="action sell" style="margin-top:12px">Close paper position</button></div>
+<p id=orderNote role=status class=warn></p><p class=muted id=note>Simulated market fills. Keep this page open for automatic exits.</p></section></div></aside></div>
+<details id=moreStats><summary>Closed candle analysis &amp; bot position details</summary><div class=botGrid><section><div class=row><b>Trend alignment</b><span id=aligned class=chip>— / 4</span></div><canvas id=city aria-label="Four timeframe towers showing relative volume"></canvas><small>Height shows relative volume. Green is bullish, red bearish, gray neutral.</small><div class=metric id=signals></div></section><section><h2>Entry checklist</h2><p class=muted id=bar>Waiting for a closed candle</p><div id=gates></div></section><section><h2 id=position>Position</h2><div id=details></div><p class=muted id=reason></p></section></div>
+</details>
+<section style="margin-bottom:14px"><details id=historyPanel><summary>Candle archive</summary>
+<div class=tools><select id=resolution aria-label="Timeframe"><option value="1m">1 minute</option><option value="15m" selected>15 minutes</option><option value="30m">30 minutes</option><option value="1H">1 hour</option><option value="1Dutc">1 day</option></select>
+<input id=jump type=datetime-local aria-label="Candle opening time UTC"><button id=findBar>Go to UTC time</button><button id=csvWindow>Export loaded bars</button></div>
+<p class=muted id=historyCount>Reading saved history…</p>
+<p id=weekContext class=muted></p>
+<canvas id=pastChart aria-label="Archived candlesticks with trading volume"></canvas>
+<input type=range id=scrub min=0 max=1 value=1 aria-label="Navigate stored candles">
+<div class=tools><button id=firstBar>First</button><button id=previous>Previous</button><button id=nextBar>Next</button><button id=lastBar>Latest</button></div>
+<p id=barRead>Choose a completed candle</p><div class=metric id=candleInfo></div>
+<p class=muted id=context></p><small>Tap a candle to inspect it. Dates use UTC. The export includes the loaded window of up to 400 closed bars. Historical context does not change the entry rules.</small>
+</details></section>
+<section><details><summary>Historical replay only · 0 wins / 5 stops</summary><p class=muted>December 2026 · Two independent simulations. Combined net −49.25 USDT, excluded from the bot and manual accounts. Exit times correspond to the end of the stop candle.</p><div id=examples></div></details></section>
+<footer>Simulated USDT · The hosted engine samples prices while this page is active. Keep it open and awake. Closing it or losing connection can miss exits. Data gaps are flagged. <details><summary>How fills and risk are modeled</summary>Manual and bot balances each start at 2,000 USDT. You can hold one manual position alongside the bot. Manual exits use your optional stop and target or the Close button. The following entry rules apply to the bot only. At 1.0× volume pace the bot uses fresh observed taker pressure or the current 15m direction. Volume comes from the exchange candle and 20 prior bars. Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill. Planned risk is capped at 5 USDT or 1% of balance, whichever is less. Daily halt at 30 USDT of gross losses or three consecutive losses, resetting at UTC midnight. Estimated liquidation uses 1% maintenance margin. Entry and exit use the observed bid or ask with 0.04% adverse slippage plus 0.05% fees each way. First target aims for at least 3R and 100% margin return before funding. A quarter can run toward at least 300% on that portion. No funding, depth or exchange matching engine is modeled. Results can differ from exchange fills. The journal retains the most recent 300 events and 300 closed positions.</details></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),fmt=(n,k=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:k,maximumFractionDigits:k}):'—',time=t=>new Date(t).toLocaleTimeString([],{hour12:false}),dt=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})+' '+time(t),sign=n=>n>0?'ok':n<0?'bad':'',direction=d=>d>0?'Long':'Short'
+let state,ws,stream,forming,span=24,view='trades',index=-1,busy=false,failed=false
+function line(a,b,cls=''){return '<div class=line><span>'+a+'</span><span class="'+cls+'">'+b+'</span></div>'}
+function metric(a,b){return '<span>'+a+'<b>'+b+'</b></span>'}
+function money(id,n){$(id).textContent=fmt(n);$(id).className=sign(n)}
+function quote(){let q=state?.quote;return stream&&(!q||stream.ts>q.ts)?stream:q}
+let depth=null
+function useDepth(x){
+ if(x?.bids?.length&&x?.asks?.length&&+x.ts>+(depth?.ts||0)&&+x.ts<Date.now()+2000)depth=x
+}
+async function refreshBook(){
+ if(depth&&Date.now()-depth.ts<5000)return
+ try{useDepth((await publicData('market/books',{sz:5}))[0])}catch{}
+}
+function drawDepth(t){
+ const rows=a=>(a||[]).slice(0,5).map(([p,n])=>[+p,+n]).filter(([p,n])=>p>0&&n>0&&Number.isFinite(p+n))
+ const bids=rows(depth?.bids),asks=rows(depth?.asks)
+ if(!bids.length||!asks.length||Math.abs(t-depth.ts)>15000){
+  $('depthTime').textContent='Offline'
+  $('depthBody').textContent='Waiting for fresh OKX quotes'
+  return
+ }
+ $('depthTime').textContent=time(+depth.ts)
+ const max=Math.max(...[...asks,...bids].map(r=>r[1]))
+ const renderSide=(a,buy)=>a.map(([price,n])=>'<div class="depthRow '+(buy?'ok':'bad')+'" style="background:linear-gradient(to left,'+(buy?'#53eac522':'#ff729522')+' '+(100*n/max)+'%,transparent 0)">'+fmt(price)+'<span>'+fmt(n,1)+'</span></div>').join('')
+ const ask=asks[0][0],bid=bids[0][0]
+ $('depthBody').innerHTML=renderSide(asks.reverse(),false)+'<div class=spread><small>Mid price</small><b>'+fmt((ask+bid)/2,3)+'</b>Spread '+fmt(ask-bid)+'</div>'+renderSide(bids,true)
+}
+function showPositions(p,m,q,t){
+ const rows=[]
+ for(const [name,v] of [['LEEKBOT',p],['Manual',m&&{...m,left:m.size,gross:0,fees:m.fee}]]){
+  if(!v)continue
+  const n=netNow(v,q,t)
+  const cell=(k,val,cls='')=>'<span class="'+cls+'"><small>'+k+'</small>'+val+'</span>'
+  rows.push('<div class=positions>'+cell(name,direction(v.d)+' '+(v.lev||50)+'×',sign(v.d))+cell('Size · ZEC',fmt(v.left))+cell('Entry',fmt(v.e))+cell('Last',n==null?'Stale':fmt(q.last))+cell('Net P&L',n==null?'Unavailable':(n>0?'+':'')+fmt(n)+'<em>'+fmt(100*n/v.margin)+'%</em>',sign(n))+cell('Stop',fmt(v.stop))+cell(v.first?'Runner':'Target',fmt(v.first?v.runner:v.tp))+'</div>')
+ }
+ $('posCount').textContent='('+rows.length+')'
+ $('posRows').innerHTML=rows.join('')||'<div class=noPos>'+(state?'No open paper positions':'Loading positions…')+'</div>'
+}
+function netNow(p,q,t){
+ if(!p||!q||Math.abs(t-q.ts)>=18000||!q.bid||!q.ask)return null
+ const fill=(p.d>0?q.bid:q.ask)*(1-p.d*.0004)
+ return p.gross+(fill-p.e)*p.d*p.left-p.fees-fill*p.left*.0005
+}
+function positionStrip(p,q,t){
+ const net=netNow(p,q,t),last=state?.trades?.[0]
+ const label=net==null?'Quote stale':(net>0?'+':'')+fmt(net)+' USDT · '+fmt(100*net/p.margin)+'%'
+ $('botStrip').innerHTML=p?'<b>LEEKBOT · '+direction(p.d)+' 50×</b><span>'+fmt(p.left)+' ZEC · '+p.setup+' · '+time(p.opened)+'</span><b class="'+sign(net)+'">'+label+'</b><button id="showBot">Chart ↓</button>':'<b>LEEKBOT · '+(!state?'Connecting':state.paused?'Paused':failed||!state.quote||Math.abs(t-state.quote.ts)>18000?'Feed delayed':'Scanning')+'</b><span>'+(last?'Last close · '+last.why+' · '+fmt(last.net)+' USDT':'No closed bot trades')+'</span>'
+ const lab=state?.lab
+ if(lab)$('learn').textContent='Active volume pace ≥ '+lab.level.toFixed(1)+'× · '+lab.rounds+' reviews. Testing 0.8× / 1.0× / 1.2× in separate simulations. Completed trades toward 20 each: '+lab.trials.map(v=>v.trades.length).join(' / ')+'. '+(lab.last?'Last review net USDT '+lab.last.totals.map(n=>fmt(n)).join(' / ')+'. ':'')+'Live paper pace stays at 1.0×. Trial preference · '+(lab.suggested||'pending')+'×. Trades with feed gaps are excluded. No leverage or risk increases.'
+}
+$('botStrip').onclick=e=>{
+ if(e.target.id!=='showBot')return
+ $('chart').scrollIntoView({block:'center'})
+}
+function levelsOnChart(c,w,h,Y,p,q,data,step){
+ const net=netNow(p,q,Date.now())
+ const shade=net==null?'#ffca73':net>=0?'#53eac5':'#ff7295'
+ const badge='Entry '+fmt(p.e)+'  |  '+(net==null?'Stale quote':(net>0?'+':'')+fmt(net)+' USDT')
+ const levels=[[badge,p.e,shade],['Stop '+fmt(p.stop),p.stop,'#ff7295'],[(p.first?'Runner ':'Target ')+fmt(p.first?p.runner:p.tp),p.first?p.runner:p.tp,'#53eac5']]
+ c.save()
+ c.font='bold 12px monospace'
+ c.fillStyle=shade
+ c.fillText('BOT · '+direction(p.d)+' 50×  ·  Est. net P&L '+(net==null?'—':fmt(100*net/p.margin)+'%'),3,14,w-5)
+ let line=0
+ for(const [title,price,color] of levels){
+  const y=Y(price),entry=Y(p.e)
+  const labelY=line===0?entry:Math.min(h-82,Math.max(31,y>=entry?Math.max(y,entry+23):Math.min(y,entry-23)))
+  const x=line===0?3:Math.max(4,w-182)
+  const width=Math.min(c.measureText(title).width+14,w-x-68)
+  c.strokeStyle=color;c.setLineDash([5,4]);c.beginPath();c.moveTo(0,y);c.lineTo(w-68,y);c.stroke()
+  c.setLineDash([]);c.beginPath();c.moveTo(x+width,y);c.lineTo(x+width,labelY);c.stroke()
+  c.fillStyle=line?'#110e20':color;c.beginPath();c.roundRect(x,labelY-10,width,20,4);c.fill();c.stroke()
+  c.fillStyle=line?color:'#110e20';c.fillText(title,x+6,labelY+4,width-12)
+  line++
+ }
+ const i=data.findLastIndex(b=>b.t<=p.opened)
+ if(i>=0&&(i+.5)*step>205){c.fillStyle='#fff';c.beginPath();c.arc((i+.5)*step,Y(p.e),4,0,Math.PI*2);c.fill()}
+ c.restore()
+}
+
+function status(){
+ tradePanel()
+ let t=Date.now(),q=quote(),fresh=q&&Math.abs(t-q.ts)<20000,healthy=!failed&&state?.quote&&Math.abs(t-state.quote.ts)<25000&&!state.error
+ let left=Math.ceil((900000-t%900000)/1000)
+ $('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
+ $('feed').textContent=fresh?(q===stream?'● Streaming':'● Sampled'):'Feed pending / stale'
+ $('feed').className=fresh?'ok':'warn'
+ $('price').textContent=fmt(q?.last)
+ $('stamp').textContent=q?'Quote '+time(q.ts)+' · '+Math.max(0,Math.round((t-q.ts)/1000))+'s ago':'Waiting for exchange'
+ const p=state?.position
+ positionStrip(p,q,t)
+ showPositions(p,state?.manual?.position,q,t)
+ drawDepth(t)
+ money('pnl',netNow(p,q,t))
+ $('notice').textContent=failed?'Server unavailable. Retrying. Paper fills are not confirmed.':!state?'Connecting…':!healthy?'Waiting for fresh quotes · retrying automatically':p?'Tracking paper position'+(p.gap?' · feed gap recorded':''):state.paused?'Paused':state.lastDecision>=bucket(t)+900000?'Entry already used · next bar in '+$('clock').textContent:state.skipBar===bucket(t)+900000?'Last skip · '+state.skipReason:'Auto paper · 1.0× volume pace · one entry per 15m'
+
+}
+function draw(id){
+ const el=$(id),w=el.clientWidth,h=el.clientHeight,scale=devicePixelRatio||1
+ if(!w||!h)return
+ el.width=w*scale;el.height=h*scale
+ let c=el.getContext('2d');c.scale(scale,scale);c.font='12px monospace';c.fillStyle='#91a5be'
+ if(id==="chart")return paint(c,w,h)
+ let a=state?.signal
+ if(!a||a.end!==bucket(Date.now())){c.fillText('Loading exchange data…',12,h/2);return}
+ if(id==='city'){
+ c.textAlign='center'
+ a.f.forEach((v,i)=>{
+ const x=w*(i+.5)/4,r=Math.min(29,w/11),y=144-Math.min(108,55*v.rv),color=v.d>0?'#59e7bb':v.d<0?'#ff778b':'#8899b5'
+ function face(pts,t){c.beginPath();for(const [u,l] of pts)c.lineTo(x+u,l);c.closePath();c.fillStyle=color+t;c.strokeStyle=color;c.fill();c.stroke()}
+ face([[-r,y],[0,y+10],[0,163],[-r,153]],'22');face([[0,y+10],[r,y],[r,153],[0,163]],'44');face([[-r,y],[0,y-10],[r,y],[0,y+10]],'af')
+ c.fillStyle=color;for(let j=y+16;j<147;j+=10)for(let u=-r+5;u<r-3;u+=8)c.fillRect(x+u,j-Math.abs(u)/4,3,4)
+ c.fillText(fmt(v.rv)+'×',x,y-20);c.fillText(['Bear','Flat','Bull'][v.d+1],x,201);c.fillStyle='#edf3ff';c.fillText(['1D','1H','30m','15m'][i],x,182)
+ });return}
+}
+const replayTrades=[{"e":718.752384,"planned_margin_return":1.0,"stop":721.37,"target":703.38,"runner":674.66,"liq":725.580531648,"q":2.75,"risk":9.972516031499994,"margin":39.53138112,"d":-1,"planned_account_return":0.03953138112,"left":0.0,"partial":false,"time":1797134400000,"opened":1797134400000,"vector":[-1,1.0,0.4069697494837821,-0.3796842909038329,0.4362960137325966,-0.3171742483347852,0.2597955998470569,1.0,0.0],"setup":"compression break","fold":0,"fees":1.9805650315,"funding":0,"gross":-7.991950999999972,"tp":false,"fills":[{"t":1797135300000,"q":2.75,"price":721.658548,"why":"stop"}],"version":"zec-2.0","why":"stop","exit":1797135300000,"net":-9.972516031499971,"R":-0.9999999999999977,"marginReturn":-0.2522683435022867,"accountReturn":-0.009972516031499972},{"e":704.228196,"planned_margin_return":1.0,"stop":707.3100000000001,"target":689.17,"runner":661.02,"liq":710.9183638620001,"q":2.43,"risk":9.891651700800082,"margin":34.225490325600006,"d":-1,"planned_account_return":0.034570242624384524,"left":0.0,"partial":false,"time":1797254100000,"opened":1797254100000,"vector":[-1,1.0,0.4676784961962396,-1.2917380576282314,0.6782829808762736,-0.18015706270964507,0.3128695294347228,0.0,1.0],"setup":"retest","fold":0,"fees":1.7153626608000003,"funding":0,"gross":-8.176289040000034,"tp":false,"fills":[{"t":1797255000000,"q":2.43,"price":707.592924,"why":"stop"}],"version":"zec-2.0","why":"stop","exit":1797255000000,"net":-9.891651700800034,"R":-0.9999999999999951,"marginReturn":-0.28901417062829543,"accountReturn":-0.00999129000050544},{"e":624.510096,"planned_margin_return":1.419241496777977,"stop":629.54,"target":605.92,"runner":586.19,"liq":630.442941912,"q":1.6500000000000001,"risk":9.74963707739998,"margin":20.608833168,"d":-1,"planned_account_return":0.029841691599548945,"left":0.0,"partial":false,"time":1797308100000,"opened":1797308100000,"vector":[-1,1.0,0.3480024052673511,-0.8883664763769574,0.7515908711548722,-0.1706730122200689,0.4301603695168188,1.0,0.0],"setup":"VWAP rejection","fold":0,"fees":1.0347990774,"funding":0.0,"gross":-8.714837999999919,"tp":false,"fills":[{"t":1797309900000,"q":1.6500000000000001,"price":629.7918159999999,"why":"stop"}],"version":"zec-2.0","why":"stop","exit":1797309900000,"net":-9.74963707739992,"R":-0.9999999999999938,"marginReturn":-0.4730804989259894,"accountReturn":-0.009947230533182921},{"e":607.10706,"planned_margin_return":1.1677918206057358,"stop":610.98,"target":592.09,"runner":569.86,"liq":612.8745770700001,"q":2.05,"risk":9.689320338299941,"margin":24.89138946,"d":-1,"planned_account_return":0.029955043836128948,"left":0.0,"partial":false,"time":1797431400000,"opened":1797431400000,"vector":[-1,1.0,0.4039032316367758,-1.1397807518732803,0.9618211798245728,-0.0926588216823749,0.5598116870048075,0.0,1.0],"setup":"retest","fold":0,"fees":1.2487897383,"funding":0,"gross":-8.440530599999834,"tp":false,"fills":[{"t":1797432300000,"q":2.05,"price":611.224392,"why":"stop"}],"version":"zec-2.0","why":"stop","exit":1797432300000,"net":-9.689320338299833,"R":-0.9999999999999888,"marginReturn":-0.38926394020190763,"accountReturn":-0.009985014612042872},{"e":813.395228,"planned_margin_return":1.1469638735082268,"stop":808.3100000000001,"target":833.22,"runner":863.39,"liq":805.6679733340001,"q":1.6,"risk":9.951306041599866,"margin":26.028647296,"d":1,"planned_account_return":0.02985391812479959,"left":0.0,"partial":false,"time":1798360200000,"opened":1798360200000,"vector":[1,1.0,0.3288929505012521,1.0814279157297155,0.44821303384526806,0.16387117652510913,0.6670853286757206,1.0,0.0],"setup":"VWAP rejection","fold":0,"fees":1.2971055232,"funding":0.0,"gross":-8.653683199999795,"tp":false,"fills":[{"t":1798365600000,"q":1.6,"price":807.9866760000001,"why":"stop"}],"version":"zec-2.0","why":"stop","exit":1798365600000,"net":-9.950788723199796,"R":-0.99994801502457,"marginReturn":-0.38230141620648117,"accountReturn":-0.009950788723199796}]
+$('examples').innerHTML=replayTrades.map(x=>'<details><summary>'+dt(x.opened)+' · '+direction(x.d)+' · <b class=bad>'+fmt(x.net)+' USDT</b></summary>'+line('Setup',x.setup)+line('Relative volume',fmt(x.vector[2]*5)+'×')+line('Entry',fmt(x.e,4))+line('Size',fmt(x.q)+' ZEC')+line('Stop',fmt(x.stop))+line('Target',fmt(x.target))+line('Exit',fmt(x.fills[0].price,4))+line('Stop candle end',dt(x.exit))+line('Before fees',fmt(x.gross,4))+line('Fees',fmt(x.fees,4))+line('Return on margin',fmt(100*x.marginReturn)+'%')+'</details>').join('')
+function render(){
+ status();draw('city');draw('chart')
+ if(!state)return
+ const s=state,a=s.signal,p=s.position
+ if(!$('capital').dataset.ready){$('capital').value=s.startingBalance;$('capital').dataset.ready='1'}
+ const wins=s.trades.filter(r=>r.net>0).length
+ $('summaryLine').textContent=s.trades.length+' closed · '+wins+' wins · '+(s.trades.length?fmt(100*wins/s.trades.length,1)+'% wins · ':'')+fmt(s.balance-s.startingBalance)+' USDT net · '+s.trades.filter(r=>r.gap).length+' with gaps'
+ $('pause').disabled=$('save').disabled=false;$('pause').textContent=s.paused?'Resume bot':'Pause bot'
+ $('balance').textContent=fmt(s.balance);money('net',s.balance-(s.startingBalance??2000))
+ if(a?.end===bucket(Date.now())){
+ $('aligned').textContent=a.aligned+' / 4'
+ $('signals').innerHTML=metric('Taker delta',fmt(a.delta,0))+metric('VWAP · 15m',fmt(a.f[3].vw))+metric('Mark price',fmt(s.quote?.mark))
+ $('bar').textContent='Closed '+dt(a.end)+' · '+(a.setup||'No trigger')
+ $('gates').innerHTML=Object.entries(a.gates).map(([k,v])=>line(k,v?'Pass':(k==='Directional flow'&&a.delta==null)?'Unverified':k==='Verified inputs'?'Incomplete':!a.d&&['Directional flow','Price trigger'].includes(k)?'No bias':'Fail',v?'ok':'bad')).join('')
+ }
+ else{$('aligned').textContent='— / 4';$('signals').textContent='';$('gates').textContent='Loading closed bar';$('bar').textContent=''}
+ $('position').textContent=p?direction(p.d)+' · '+fmt(p.left)+' ZEC':'No open position'
+ $('details').innerHTML=p?line('Entry',fmt(p.e,3))+line('Stop',fmt(p.stop),'bad')+line('First target',p.first?'Filled':fmt(p.tp),'ok')+line('Runner',fmt(p.runner))+line('Liq. estimate',fmt(p.liq))+line('Initial margin',fmt(p.margin))+line('Opened',dt(p.opened)):line('Closed bot trades',s.trades.length)+(s.trades.length?line('Wins',s.trades.filter(x=>x.net>0).length)+line('Losses',s.trades.filter(x=>x.net<0).length):line('Win rate','No closed trades yet'))+line('Daily losses',fmt(s.lost)+' / 30')
+ $('reason').textContent=p?p.setup+(p.gap?' · Incomplete price history':''):'Last decision · '+(s.reason||'Watching live pace')
+ if(!$('journal').querySelector('details[open]')||view==='events'||$('journal').dataset.count!==String(s.trades.length))$('journal').innerHTML=s[view==='events'?'log':'trades'].map(x=>view==='events'?'<div class=line><span>'+dt(x.t)+'</span><b>'+x.what+'</b><span>'+x.detail+'</span></div>':'<details><summary>'+dt(x.exit)+' · '+direction(x.d)+' · '+x.why+' · <b class="'+sign(x.net)+'">'+fmt(x.net)+' USDT</b></summary>'+line('Opened',dt(x.opened))+line('Entry / last exit',fmt(x.e,3)+' / '+fmt(x.fill,3))+line('Original stop',fmt(x.initialStop))+line('Target',fmt(x.tp))+line('Size',fmt(x.size)+' ZEC')+line('Fees',fmt(x.fees,4))+line('Setup',x.setup)+line('Entry mode',x.live?'Live':'Closed candle')+line('Pace at entry',x.signal?.pace!=null?fmt(x.signal.pace,4)+'×':'Not recorded')+line('Volume threshold',fmt(x.threshold??1.5)+'×')+line('Entry delta',fmt(x.signal?.delta,0))+line('Gap',x.gap?'Yes':'No')+'</details>').join('')||'<p class=muted>No '+(view==='events'?'decisions':'closed trades')+' yet.</p>'
+ $('journal').dataset.count=String(s.trades.length)
+}
+const interval=900000, bucket=t=>Math.floor(t/interval)*interval
+const liveBars={}
+let book={},mark,historyData,loading=false,retry=0,firstSeen=Date.now(),ids=new Set(),sourceReady=false
+function tally(channel,items){
+ for(let x of items){
+  const t=bucket(+x.ts)
+  if(!book[t])book[t]={t,buy:0,sell:0,full:firstSeen<=t,partialReason:firstSeen>t?'Stream started mid-bar':''}
+  const s=book[t]
+  if(channel==='trades'&&['buy','sell'].includes(x.side)&&!ids.has(x.tradeId)){
+   s.tradeTime=+x.ts;ids.add(x.tradeId);s[x.side]+=Number(x.sz)
+   if(ids.size>80000)ids=new Set(Array.from(ids).slice(-3000))
+  }
+  if(channel==='mark-price'&&(!mark||mark.mt<+x.ts))mark={mark:+x.markPx,mt:+x.ts}
+  for(let key in book)if(+key<t-interval*2)delete book[key]
+ }
+}
+async function publicData(path,args){
+ const r=await fetch('https://www.okx.com/api/v5/'+path+'?'+new URLSearchParams({instId:'ZEC-USDT-SWAP',...args}),{signal:AbortSignal.timeout(10000),cache:'no-store',credentials:'omit'})
+ if(!r.ok)throw Error()
+ const x=await r.json();if(x.code!=='0'||!x.data?.length)throw Error()
+ return x.data
+}
+async function refreshHistory(){
+ const end=bucket(Date.now())
+ if(loading||Date.now()<retry||historyData?.end===end&&historyData.sets.every(r=>r.length===60)&&historyData.mins.length===15)return
+ loading=true;retry=Date.now()+16000
+ try{
+ const data=await Promise.all(['1Dutc','1H','30m','15m','1m'].map(async(bar,i)=>{
+  const ms=60000*[1440,60,30,15,1][i],n=i===4?15:60,cut=Math.floor(end/ms)*ms
+  let a=await publicData('market/candles',{bar,limit:100})
+  if(i<4&&validCandle(candle(a[0]))&&!liveBars[bar]?.seen)liveBars[bar]={...candle(a[0]),seen:Date.now()}
+  function valid(){return a.filter(y=>y[8]==='1'&&+y[0]<cut).slice(0,n)}
+  if(valid().length!==n||valid().some((x,j)=>+x[0]!==cut-(j+1)*ms))a=await publicData('market/history-candles',{bar,after:cut,limit:100})
+  return valid()
+ }))
+ historyData={end,sets:data.slice(0,4),mins:data[4]}
+ }catch{retry=Date.now()+20000}finally{loading=false}
+}
+let baseline=null
+const fetching=new Set()
+function recoverFeeds(){
+ const t=Date.now(),start=bucket(t)
+ function request(key,path,args,accept){
+  if(fetching.has(key))return
+  fetching.add(key)
+  publicData(path,args).then(accept).catch(()=>{}).finally(()=>fetching.delete(key))
+ }
+ if(!stream||t-stream.ts>4500)request('quote','market/ticker',{},([x])=>{
+  if(!stream||stream.ts<+x.ts)stream={ts:+x.ts,last:+x.last,bid:+x.bidPx,ask:+x.askPx}
+ })
+ if(!mark||t-mark.mt>4500)request('mark','public/mark-price',{instType:'SWAP'},([m])=>{
+  if(!mark||mark.mt<+m.ts)mark={mt:+m.ts,mark:+m.markPx}
+ })
+ if(baseline?.end!==start||liveBars['15m']?.t!==start||t-liveBars['15m'].seen>4500)
+ request('bar','market/candles',{bar:'15m',limit:25},rows=>{
+  const past=rows.filter(y=>y[8]==='1'&&+y[0]<start).slice(0,20)
+  if(past.length===20&&past.every((y,i)=>+y[0]===start-(i+1)*interval))baseline={end:start,past}
+  const b=candle(rows[0]),prev=liveBars['15m']
+  if(b.t===start&&!b.closed&&validCandle(b)&&(!prev||prev.t<start||b.v>=prev.v&&prev.seen<=t))liveBars['15m']={...b,seen:t}
+ })
+}
+function fastPacket(t){
+ const start=bucket(t),past=baseline?.end===start?baseline.past:historyData?.end===start?historyData.sets[3]:null
+ if(!past||liveBars['15m']?.t!==start)return null
+ return {sets:[null,null,null,past],live:liveBars['15m'],tape:book[start]}
+}
+setInterval(recoverFeeds,2500)
+recoverFeeds()
+async function packet(){
+ refreshHistory()
+ const now=Date.now(),end=bucket(now)
+ const data={quote:{...stream,...mark},...fastPacket(now)}
+ if(historyData?.end===end&&state?.signal?.end!==end){
+  const stats=book[end-interval]
+  Object.assign(data,historyData,{stats})
+ }
+ return data
+}
+async function call(action='tick'){
+ if((busy||submitting)&&action==='tick')return
+ busy=true
+ try{let r=await fetch('/paper?action='+action,{method:'POST',headers:{'X-ZEC':'paper'},body:action==='tick'?JSON.stringify(await packet()):null,signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error();let s=await r.json();if(submitting)return;state=s;failed=false;render()}catch{failed=true;status();if(action!=='tick')alert('Control was not confirmed. Check status and retry.')}finally{busy=false}
+}
+$('capitalForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(submitting||!state)return
+ submitting=true
+ try{
+  const r=await fetch('/paper?action=capital',{method:'POST',headers:{'X-ZEC':'paper'},body:JSON.stringify({amount:Number($('capital').value)})})
+  if(!r.ok)throw Error()
+  const next=await r.json()
+  if(next.rejected){$('capitalNote').textContent=next.rejected;return}
+  state=next;$('capitalNote').textContent='Saved · '+fmt(next.startingBalance)+' USDT. P&L preserved.';render()
+ }catch{$('capitalNote').textContent='Could not confirm. Check balance.'}
+ finally{submitting=false}
+}
+$('pause').onclick=()=>call(state.paused?'resume':'pause')
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='Leek-Playground-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+for(const k of ['events','trades'])$(k).onclick=()=>{view=k;for(const j of ['events','trades'])$(j).classList.toggle('active',j===view);render()}
+$('chart').onpointermove=e=>{index=Math.floor(e.offsetX*span/($('chart').clientWidth-65));draw('chart')}
+$('chart').onpointerleave=()=>{index=-1;draw('chart')}
+function socket(group,channel){
+ let w;try{w=new WebSocket('wss://ws.okx.com/ws/v5/'+group)}catch{setTimeout(()=>socket(group,channel),2000);return}
+ w.onopen=()=>{if(group==='public')firstSeen=Date.now();w.send(JSON.stringify({op:'subscribe',args:(group==='public'?['tickers','trades','mark-price',...(typeof document==='undefined'?[]:['books5'])]:channel).map(channel=>({channel,instId:'ZEC-USDT-SWAP'}))}))}
+ let received=Date.now()
+ w.onmessage=e=>{received=Date.now();if(e.data==='pong')return;let msg=JSON.parse(e.data),x=msg.data?.[0];if(!x||msg.arg.instId!=='ZEC-USDT-SWAP')return
+ if(msg.arg.channel==='books5'){useDepth(x);return}
+ if(group==='public'&&msg.arg.channel!=='tickers'){tally(msg.arg.channel,msg.data);window.checkEntry?.();return}
+ if(group==='public'&&(!stream||stream.ts<=+x.ts))stream={ts:+x.ts,last:+x.last,bid:+x.bidPx,ask:+x.askPx}
+ else if(group!=='public'&&channel.includes(msg.arg.channel)&&validCandle(candle(x)))liveBars[msg.arg.channel.slice(6)]={...candle(x),seen:Date.now()}
+ window.checkEntry?.()
+ }
+ let timer=setInterval(()=>{if(Date.now()-received>12000){w.close();return}if(w.readyState===1&&Date.now()-received>5000)w.send('ping')},3000)
+ w.onclose=()=>{if(group==='public'){firstSeen=Date.now();for(let v of Object.values(book))if(v.t+interval>=Date.now()-5000){v.full=false;v.partialReason='Stream interrupted'}}clearInterval(timer);setTimeout(()=>socket(group,channel),1200)}
+}
+let side=1,submitting=false,selected='15m',market=[],marketWS,sequence=0,refreshed=0
+const framesList={'5m':'5m','15m':'15m','30m':'30m','1H':'1h','2H':'2h','4H':'4h','12Hutc':'12h','1Dutc':'1D','1Wutc':'1W','1Mutc':'1M'}
+function candle(x){return {t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],closed:x[8]==='1'}}
+function validCandle(x){return [x.t,x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.l>0&&x.l<=Math.min(x.o,x.c)&&x.h>=Math.max(x.o,x.c)&&x.v>=0}
+function chartSocket(g){
+ if(g!==sequence)return
+ let w;try{w=new WebSocket('wss://ws.okx.com/ws/v5/business')}catch{return}
+ marketWS=w
+ const channel='candle'+selected
+ w.onopen=()=>w.send(JSON.stringify({op:'subscribe',args:[{channel,instId:'ZEC-USDT-SWAP'}]}))
+ w.onmessage=e=>{
+ if(g!==sequence||e.data==='pong')return
+ const msg=JSON.parse(e.data)
+ if(msg.arg?.channel!==channel||!msg.data)return
+ for(const x of msg.data){const b=candle(x);if(!validCandle(b))continue
+ if(!market.length||b.t>market.at(-1).t)market=market.slice(-99).concat(b)
+ else if(b.t===market.at(-1).t)market[market.length-1]=b
+ refreshed=Date.now()}
+ }
+ const timer=setInterval(()=>{if(w.readyState===1)w.send('ping')},18000)
+ w.onclose=()=>{clearInterval(timer);if(g===sequence)setTimeout(()=>chartSocket(g),7000)}
+}
+async function loadBars(g){
+ const started=Date.now()
+ try{
+ const a=await publicData('market/candles',{bar:selected,limit:100})
+ if(g!==sequence)return
+ const map=new Map(a.map(candle).filter(validCandle).map(x=>[x.t,x]))
+ if(refreshed>started&&market.length)map.set(market.at(-1).t,market.at(-1))
+ market=[...map.values()].sort((x,y)=>x.t-y.t)
+ refreshed=Date.now();$('chartError').textContent=''
+ }catch{if(g===sequence){if(!market.length&&selected==='15m'&&state?.signal)market=state.signal.bars.map(b=>({...b,closed:true}));$('chartError').textContent='Candle history unavailable. Retrying…'}}
+ draw('chart')
+}
+function selectTF(k){
+ selected=k;index=-1;sequence++;marketWS?.close();market=[];refreshed=0
+ $('tip').textContent='';$('chartError').textContent=''
+ for(let el of $('ranges').children){const on=el.dataset.tf===k;el.classList.toggle('active',on);el.setAttribute('aria-pressed',on)}
+ $('chartInfo').textContent=framesList[k]+' · UTC'
+ draw('chart');loadBars(sequence);chartSocket(sequence)
+}
+for(const [k,label] of Object.entries(framesList)){
+ const b=document.createElement('button');b.dataset.tf=k;b.textContent=label;b.title=k==='1Mutc'?'1 month':label;b.onclick=()=>selectTF(k);$('ranges').appendChild(b)
+}
+setInterval(()=>loadBars(sequence),45000)
+function paint(c,w,h){
+ if(market.length<2){
+  const p=state?.position
+  if(p){
+   const prices=[p.e,p.stop,p.first?p.runner:p.tp],high=Math.max(...prices)
+   levelsOnChart(c,w,h,x=>45+(high-x)/(high-Math.min(...prices)||1)*(h-150),p,quote(),[],0)
+  }
+  c.fillText('Loading '+framesList[selected]+' candles…',12,h-30);return
+ }
+ let data=market.slice(-(w<500?34:72));span=data.length
+ const pos=state?.position,levels=pos?[pos.e,pos.stop,pos.first?pos.runner:pos.tp]:[]
+ let q=quote()?.last,high=Math.max(...levels,...data.map(x=>x.h),q||0),low=Math.min(...levels,...data.map(x=>x.l),q||Infinity),max=Math.max(1,...data.map(x=>x.v)),step=(w-68)/span,Y=p=>(pos?36:18)+(high-p)/(high-low||1)*(h-(pos?133:115))
+ c.font='12px monospace'
+ for(let i=0;i<=5;i++){let v=low+(high-low)*i/5,y=Y(v);c.strokeStyle='#302a43';c.beginPath();c.moveTo(0,y);c.lineTo(w-62,y);c.stroke();c.fillStyle='#a9a2bf';c.fillText(fmt(v),w-58,y+4)}
+ data.forEach((v,i)=>{
+ const x=(i+.5)*step;c.fillStyle=v.c>=v.o?'#55e9c4':'#ff7095';c.fillRect(x,Y(v.h),1,Math.max(1,Y(v.l)-Y(v.h)));c.fillRect(x-step*.33,Y(Math.max(v.c,v.o)),step*.66,Math.max(1,Math.abs(Y(v.c)-Y(v.o))));c.globalAlpha=.56;c.fillRect(x-step*.33,h-25,step*.66,-52*v.v/max);c.globalAlpha=1
+ if(i%Math.ceil(span/(w<500?3:5))===0){
+ const iso=new Date(v.t).toISOString();c.fillStyle='#b1a9c7';c.fillText(selected==='1Mutc'?iso.slice(0,7):selected.endsWith('m')?iso.slice(11,16):selected.endsWith('H')&&w>540?iso.slice(5,13).replace('T',' ')+ 'h':iso.slice(5,10),x,h-4)}
+ })
+ if(q&&Math.abs(Date.now()-quote().ts)<20000){c.strokeStyle='#c2ff68';c.setLineDash([4,4]);c.beginPath();c.moveTo(0,Y(q));c.lineTo(w-62,Y(q));c.stroke();c.fillStyle='#c2ff68';c.fillRect(w-65,Y(q)-10,65,20);c.fillStyle='#071312';c.fillText(fmt(q),w-58,Y(q)+4)}
+ if(pos)levelsOnChart(c,w,h,Y,pos,quote(),data,step)
+ const v=data[index]||data.at(-1)
+ if(data[index]){c.strokeStyle='#dac4ff';c.beginPath();c.moveTo((index+.5)*step,0);c.lineTo((index+.5)*step,h-24);c.stroke()}
+ $('tip').textContent=new Date(v.t).toISOString().slice(0,16).replace('T',' ')+' UTC · '+(v.closed?'closed':'forming')+'   O '+fmt(v.o)+'   H '+fmt(v.h)+'   L '+fmt(v.l)+'   C '+fmt(v.c)+'   Vol '+fmt(v.v,0)
+ if(refreshed&&Date.now()-refreshed>60000)$('chartError').textContent='Candle data delayed. Retrying…'
+}
+function tradePanel(){
+ const m=state?.manual||{balance:2000,trades:[]},p=m.position,q=quote()
+ const fresh=!!(state&&!failed&&q&&Date.now()-q.ts<15000&&mark&&Date.now()-mark.mt<15000)
+ $('cash').textContent=state?fmt(m.balance)+' USDT':'—'
+ $('orderForm').hidden=!!p;$('inTrade').hidden=!p
+ $('place').disabled=$('exit').disabled=!fresh||submitting
+ if(p){
+ const price=fresh?(p.d>0?q.bid:q.ask)*(1-.0004*p.d):null
+ const net=price?(price-p.e)*p.d*p.size-p.fee-price*p.size*.0005:null
+ $('sideName').textContent=direction(p.d)+' · '+p.lev+'× · '+fmt(p.size)+' ZEC'
+ money('mtm',net)
+ $('tradeInfo').innerHTML=line('Return on margin',net===null?'—':fmt(net/p.margin*100)+'%',sign(net))+line('Entry',fmt(p.e,3))+line('Margin',fmt(p.margin))+line('Stop loss',fmt(p.stop))+line('Take profit',fmt(p.tp))+line('Liq. estimate',fmt(p.liq))+line('Opened',dt(p.opened))
+ }else{
+ const lev=+$('leverage').value,amt=+$('amount').value,e=fresh?(side>0?q.ask:q.bid)*(1+side*.0004):NaN
+ const size=Math.floor(amt*lev/e*100)/100
+ $('preview').innerHTML=line('Market entry est.',fmt(e,3))+line('Size',fmt(size)+' ZEC')+line('Notional',fmt(size*e)+' USDT')+line('Liq. estimate',fmt(e*(1-side*(1/lev-.0105))))
+ }
+ $('note').textContent=!fresh?'Waiting for a fresh bid, ask and mark.':p?.gap?'Quote gap recorded. Exits may have been missed.':'Paper fills include fees and slippage. Keep the page open for automatic exits.'
+ $('manualCount').textContent=m.trades.length+' closed · '+fmt(m.balance-(m.startingBalance??2000))+' USDT'
+ if($('manualJournal').dataset.key!==(m.trades[0]?.id||'empty')){
+ $('manualJournal').dataset.key=m.trades[0]?.id||'empty'
+ $('manualJournal').innerHTML=m.trades.map(x=>'<details><summary><b>'+direction(x.d)+' · '+x.lev+'×</b> '+dt(x.exit)+' · '+x.why+' <b class="'+sign(x.net)+'">'+fmt(x.net)+' USDT</b></summary>'+line('Opened',dt(x.opened))+line('Entry / exit',fmt(x.e,3)+' / '+fmt(x.fill,3))+line('Size',fmt(x.size)+' ZEC')+line('Fees',fmt(x.fees,4))+line('Margin return',fmt(100*x.net/x.margin)+'%')+line('Stop / target',fmt(x.stop)+' / '+fmt(x.tp))+line('Quote gap',x.gap?'Yes':'No')+'</details>').join('')}
+}
+for(const k of ['buy','sell'])$(k).onclick=()=>{
+ side=k==='buy'?1:-1
+ for(const j of ['buy','sell']){$(j).classList.toggle('active',j===k);$(j).setAttribute('aria-pressed',j===k)}
+ $('place').classList.toggle('sell',side<0);$('place').textContent='Open paper '+(side>0?'long':'short')
+ $('orderNote').textContent='';tradePanel()
+}
+$('orderForm').oninput=()=>{$('orderNote').textContent='';tradePanel()}
+async function submitManual(close){
+ if(submitting)return
+ const order=close?{close:true,id:state.manual.position.id}:{d:side,margin:+$('amount').value,lev:+$('leverage').value,stop:$('stop').value?+$('stop').value:null,tp:$('profit').value?+$('profit').value:null,id:crypto.randomUUID()}
+ submitting=true;$('orderNote').textContent='Submitting simulation…';tradePanel()
+ try{
+ const q=quote(),r=await fetch('/paper?action=manual',{method:'POST',headers:{'X-ZEC':'paper'},body:JSON.stringify({order,quote:{...q,...mark}}),signal:AbortSignal.timeout(15000)})
+ if(!r.ok)throw Error()
+ const s=await r.json()
+ if(s.rejected){$('orderNote').textContent=s.rejected;return}
+ state=s;failed=false;$('orderNote').textContent=close?'Paper position closed.':''
+ $('stop').value=$('profit').value='';render()
+ }catch{$('orderNote').textContent='Unconfirmed. Check My trades before retrying.'}
+ finally{submitting=false;tradePanel()}
+}
+$('orderForm').onsubmit=e=>{e.preventDefault();submitManual(false)}
+$('exit').onclick=()=>submitManual(true)
+/*setup*/
+socket('public','tickers');selectTF('15m')
+refreshBook();setInterval(refreshBook,6000);call();setInterval(()=>{call()},1000);setInterval(()=>{status();draw('chart')},1000);window.onresize=render
+</script><script src="/archive.js"></script></html>
