@@ -118,7 +118,6 @@ function quoteClock(){
 }
 function cashView(s,net){
  const p=s.position,cash=cashBalance(s),remaining=p?(net==null?null:net-cashDelta(p)):0
- const signed=n=>(n>0?'+':'')+fmt(n)
  const cell=(title,n,cls='')=>'<div><small>'+title+'</small><b class="'+cls+'">'+fmt(n)+'</b></div>'
  $('cashView').innerHTML=cell('Balance · USDT',cash)+cell('Realized P&L',cash-s.startingBalance,sign(cash-s.startingBalance))+cell('Open only · est.',remaining,sign(remaining))+cell('Equity · est.',remaining==null?null:cash+remaining,'equity')
  $('cashNote').textContent=(remaining==null?'Quote delayed · live estimates paused. ':'')+'Balance includes partial exits, fees paid and funding.'+(p?.gap?' Earlier feed gap recorded.':'')
@@ -129,7 +128,41 @@ function cashView(s,net){
  const el=$('partialFill')
  el.hidden=!f||view!=='trades'
  if(!el.hidden){
-  el.innerHTML='<strong>✓ First target filled · '+direction(p.d)+' · '+fmt(100*f.qty/p.size,0)+'% closed</strong><b class="'+sign(cashDelta(p))+'">'+signed(cashDelta(p))+' USDT net so far</b><div>'+dt(f.t)+' · '+fmt(f.qty)+' ZEC at '+fmt(f.fill)+' · '+fmt(p.left)+' ZEC still open</div><div>Gross '+signed(p.gross)+' · Fees −'+fmt(p.fees)+' · Funding '+signed(p.funding||0)+'</div>'
+  const key=[p.id,f.t,p.left,p.funding,p.fees,p.gap].join('|')
+  if(el.dataset.fill!==key){
+   el.dataset.fill=key
+   el.innerHTML='<details><summary>'+historyCard(p,f)+'</summary>'+
+    line('First target filled',fmt(f.qty)+' ZEC at '+fmt(f.fill))+
+    line('Gross profit',resultAmount(p.gross)+' USDT')+line('Fees paid','−'+fmt(p.fees,4))+
+    line('Funding',resultAmount(p.funding))+line('Remaining target',fmt(p.runner))+
+    line('Feed gap',p.gap?'Yes':'No')+'<small>Counted as a win or loss once the remaining position closes.</small></details>'
+  }
  }
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){status();call()}})
+
+function resultAmount(n){
+ return (n>0?'+':n<0?'−':'')+fmt(Math.abs(n),n!==0&&Math.abs(n)<.005?4:2)
+}
+function historyCard(x,partial=null){
+ const open=!!partial,n=open?cashDelta(x):x.net
+ const tone=n>0?'gain':n<0?'loss':'even'
+ const badge=open?(n>0?'Partial gain':n<0?'Partial loss':'Partial exit'):(n>0?'Win':n<0?'Loss':'Break-even')
+ const arrow=n>0?'M5 15L15 5M6 5H15V14':n<0?'M5 5L15 15M6 15H15V6':'M4 10H16'
+ const when=dt(open?partial.t:x.exit)
+ const note=open?fmt(100*partial.qty/x.size,0)+'% closed · '+fmt(x.left)+' ZEC open':x.why+(x.gap?' · Feed gap':'')
+ const sub=open?'Net so far':x.margin>0?resultAmount(100*n/x.margin)+'% on margin':'Net P&L'
+ return '<span class="outcome '+tone+'"><span class=outIcon aria-hidden=true><svg width="20" height="20" viewBox="0 0 20 20"><path d="'+arrow+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
+  '<span class=outBody><span><strong>'+badge+'</strong> <b>'+direction(x.d)+' · '+(x.leverage||50)+'×</b></span><small>'+when+' · '+note+'</small></span>'+
+  '<span class=outMoney><b>'+resultAmount(n)+' <span>USDT</span></b><small>'+sub+'</small></span><span class=outCaret aria-hidden=true>⌄</span></span>'
+}
+function historyScore(s){
+ const r=s.research?.find(a=>a.id==='P')
+ const total=r?.n??s.trades.length,wins=r?.wins??s.trades.filter(t=>t.net>0).length
+ const net=r?.net??s.balance-s.startingBalance
+ const losses=s.trades.filter(t=>t.net<0).length
+ return '<span>'+total+' closed</span><span class=ok>'+wins+(wins===1?' win':' wins')+'</span>'+
+ (total===s.trades.length?'<span class=bad>'+losses+(losses===1?' loss':' losses')+'</span>':'')+
+ (total?'<span>'+fmt(100*wins/total,1)+'% win rate</span>':'')+
+ '<span class=outTotal>Closed net <b class="'+sign(net)+'">'+resultAmount(net)+' USDT</b></span>'
+}

@@ -82,8 +82,8 @@ html=html
  .replace(" $('balance').textContent=fmt(s.balance);money('net',s.balance-(s.startingBalance??2000))","")
  .replace("item('Balance > 0',s?fmt(s.balance)", "item('Balance > 0',s?fmt(cashBalance(s))")
  .replace("line('Original stop',fmt(x.initialStop))","(x.fills||[]).map(f=>line(f.why+' · '+dt(f.t),fmt(f.qty)+' ZEC at '+fmt(f.fill))).join('')+line('Original stop',fmt(x.initialStop))")
- .replace("s.trades.length+' closed · '","s.trades.length+' fully closed · '")
- .replace("+' USDT net · '","+' USDT closed net · '")
+
+
  .replace("const h=state?.runtime,now=Date.now()", "const h=state?.runtime,now=quoteClock()")
  .replace("let t=Date.now(),q=quote(),fresh=q&&Math.abs(t-q.ts)<20000","let t=quoteClock(),q=quote(),fresh=q&&Math.abs(t-q.ts)<18000")
  .replace("const now=Date.now(),end=bucket(now),s=state","const now=quoteClock(),end=bucket(now),s=state")
@@ -94,6 +94,9 @@ html=html
  .replace("AbortSignal.timeout(7500)","AbortSignal.timeout(15000)")
  .replace("Date.now()-q.ts<15000&&mark&&Date.now()-mark.mt<15000","Math.abs(quoteClock()-q.ts)<15000&&Math.abs(quoteClock()-q.mt)<15000")
  .replace("if(!p||!q||Math.abs(t-q.ts)>=18000","if(!p||!q||Math.abs(t-q.mt)>=18000||Math.abs(t-q.ts)>=18000")
+splice(" const wins=s.trades.filter", " $('pause').disabled", " $('summaryLine').innerHTML=historyScore(s)\n")
+splice("'<details><summary>'+dt(x.exit)", "+line('Opened',dt(x.opened))", "'<details><summary>'+historyCard(x)+'</summary>'")
+html=html.replace('<div id=partialFill hidden></div><div id=summaryLine></div>', '<div id=summaryLine></div><div id=partialFill hidden></div>')
 if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
 new Function(html.split('<script>')[1].split('</script>')[0])
 fs.writeFileSync('public/index.html',html)
