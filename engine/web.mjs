@@ -27,6 +27,29 @@ splice('<details id=labInfo>', '</details></div>\n<div id=setupPane>', '<details
 splice('<div class=line><span>Risk cap','<div class=line><span>Entry</span>',`<small id=limitNote></small>
 <div id=modeOptions></div><form id=limitForm><button type=submit>Apply to next trades</button><small id=modeStatus role=status></small></form>`)
 splice('This demo stores balances','<details><summary>How fills','The shared engine runs independently while hosting is available. Local demo accounts remain separate. ')
+splice(' const matches=f.filter',' const stats=closed',` const slot=(Math.floor(now/180000)+1)*180000
+ const trends=[3,5,15,30,60].map(minutes=>{
+  const z=s?.trends?.find(x=>x.minutes===minutes)
+  const ms=minutes*60000
+  return z&&z.end===Math.floor(now/ms)*ms?z:{minutes,d:null}
+ })
+ const count=trends.filter(z=>z.d===d).length
+ $('setupTrend').innerHTML=head('03 / Required · closed trends')+trends.map(z=>item((z.minutes===60?'1h':z.minutes+'m')+' · closed',z.d==null?'Pending':z.d===1?'↑ Up':z.d===-1?'↓ Down':'Mixed',z.d==null?null:z.d===d,z.d==null?'Missing or stale candle':'EMA 8 / 20 · '+fmt(z.fast)+' / '+fmt(z.slow)+' · VWAP '+fmt(z.vw))).join('')+item('Required for '+direction(d),count+' / 5',count===5,'All five must match the entry side. Trend uses EMA 8 vs 20, 20-bar VWAP, three-bar momentum and swing structure.')
+`)
+html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
+ .replace('1.0× pace · 0.4% stop','1.0× pace · 5/5 trends')
+ .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. Patterns are context only. One entry per 3m bar while flat. Core aims for +225% at the first partial and +337.5% on the runner before funding, preserving a 3R first target. Core targets a net stop of −75% of initial margin before the first partial. Estimated liquidation can happen earlier. Fast and Max use a 0.4% price stop.')
+ .replace('trend and patterns are context only','five closed trends required')
+ .replace('Auto · both sides · 1.0× trigger','Auto · 5 aligned trends + 1.0× pace')
+ .replaceAll('lastDecision>=end+B','lastDecision>=slot').replaceAll('lastDecision<end+B','lastDecision<slot')
+ .replace('Entry used for this 15m candle.', 'Entry used for this 3m candle.')
+ .replace('Once per bar','Once per 3m').replace('Next candle pending','Next 3m pending')
+ .replace('if(!chosen)reasons', "if(chosen&&!s?.position&&trends.some(z=>z.d!==chosen))reasons.push(direction(chosen)+' needs matching trends on '+trends.filter(z=>z.d!==chosen).map(z=>z.minutes===60?'1h':z.minutes+'m').join(', ')+'.');if(!chosen)reasons")
+ .replace("'Stop '+fmt(stop)", "proposed?'Stop '+fmt(proposed.stop):'Blocked'")
+ .replace(" const decision=s?.lastDecision",` const preview=s?.position||proposed
+ if(preview)$('setupRisk').innerHTML+=item('Est. liquidation · mark',fmt(preview.liq),null)
+ if(preview?.netStop&&!preview.first)$('setupRisk').innerHTML+='<div class=ruleNote>Core · −75% net margin stop. Liquidation can close earlier.</div>'
+ const decision=s?.lastDecision`)
 html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
  .replace('</style>',()=>read('engine/desk.css')+'</style>')
  .replace('<div class=terminal>',()=>read('engine/panels.html')+'<div class=terminal>')

@@ -1,7 +1,7 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.2.1'
+export const version='pace-2.3.0'
 export const presets=['Core','Fast','Max'].map((name,i)=>({name,marginPct:2+i*1.5,losses:3}))
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
@@ -39,6 +39,13 @@ function miss(out,k,s,t,reason,pace,decision){
 }
 export function quoteOK(q,t){
  return q&&['ts','last','bid','ask','mt','mark'].every(k=>Number.isFinite(q[k])&&q[k]>0)&&q.ask>=q.bid&&[q.ts,q.mt].every(x=>t-x>=-2000&&t-x<18000)
+}
+export function confirmed(packet,t){
+ return [3,5,15,30,60].map((minutes,j)=>{
+  const ms=minutes*60000,end=Math.floor(t/ms)*ms
+  try{return {minutes,end,...feature(candles(packet.sets[5-j],ms,end,60))}}
+  catch{return {minutes,end,d:null}}
+ })
 }
 function context(packet,a,t){
  const f=[],end=Math.floor(t/B)*B
@@ -81,6 +88,8 @@ export function step(state,history,packet,t){
   event(out,'G',t,'trial',{version,accounts:trialIds})
  }
  state.checked=t
+ state.trends=confirmed(packet,t)
+ const slotEnd=(Math.floor(t/180000)+1)*180000
  const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
  let a=null
  try{a=liveSignal(packet,t)}catch{}
@@ -98,7 +107,7 @@ export function step(state,history,packet,t){
  const ref=prev.find(x=>x.at<=t-30000&&x.end===a?.end)
  if(a&&(!prev.length||t-prev.at(-1).at>=1000))prev.push({at:t,end:a.end,pace:a.pace})
  const acceleration=!!(ref&&a.pace>=ref.pace*1.2&&a.pace>ref.pace)
- const market={price:q.last,spread:q.ask-q.bid,observed:(packet.tape?.buy||0)+(packet.tape?.sell||0),full:!!packet.tape?.full,pattern:ctx?.pattern,rate:packet.rate??null,acceleration,depth:packet.depth,quoteAge:t-q.ts}
+ const market={trends:state.trends,price:q.last,spread:q.ask-q.bid,observed:(packet.tape?.buy||0)+(packet.tape?.sell||0),full:!!packet.tape?.full,pattern:ctx?.pattern,rate:packet.rate??null,acceleration,depth:packet.depth,quoteAge:t-q.ts}
  state.market=market
  const flow=pressure(state,packet.tape,t)
  const info=a?facts(packet,a,flow):null
@@ -125,15 +134,16 @@ export function step(state,history,packet,t){
    continue
   }
   if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
-  if(s.lastDecision>=a.end){s.reason='Entry used for this candle';continue}
+  if(s.lastDecision>=slotEnd){s.reason='Entry used for this 3m candle';continue}
   let why=primary.paused?'Emergency pause':s.lossCount>=3?'Three losses today · resumes at 00:00 UTC':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
+   state.trends.some(z=>z.d!==a.d)?'Need matching closed trends · '+state.trends.filter(z=>z.d!==a.d).map(z=>z.minutes+'m '+(z.d==null?'missing':z.d===0?'mixed':z.d>0?'up':'down')).join(', '):
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
   if(why){miss(out,k,s,t,why,a.pace);continue}
   const decision=trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
-  const signal={...a,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
+  const signal={...a,slotEnd,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Five closed trends':true,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
   const v=vector(signal,market)

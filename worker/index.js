@@ -73,8 +73,10 @@ export function plan(s,q,budget,mode=null){
 
  if(size<.01)return null
  const target=r=>(d>0?Math.ceil:Math.floor)(100*(e*(d+fee)+r)/((d-fee)*(1-d*slip)))/100
- const reward=Math.max(3*loss,e/50)
- return {plannedLoss:size*loss,mode:mode?.name,entryBalance:mode?.balance,d,e,stop,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ const core=mode?.name==='Core'
+ const risk=core ? .75*e/50:loss
+ const reward=Math.max(3*risk,e/50)
+ return {plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:core?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:core ? .75:null,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -201,7 +203,12 @@ export function execute(s,q,t,a){
  if(p){
   if(gap&&!p.gap){p.gap=true;log(s,t,'Data gap','Position marked incomplete. Review the sampled exit.')}
   const d=p.d,price=d===1?q.bid:q.ask
-  const why=(q.mark-p.liq)*d<=0?'Liquidation estimate':(q.last-p.stop)*d<=0?'Stop':(q.last-p.runner)*d>=0?'Runner':!p.first&&(q.last-p.tp)*d>=0?'Target':''
+  if(p.netStop&&!p.first){
+   // Executable quote that would realize the net stop after both fees and settled funding.
+   p.stop=(d*p.e*p.left+p.fees-p.gross-(p.funding||0)-p.netStop*p.margin)/((d-fee)*(1-d*slip)*p.left)
+  }
+  const trigger=p.netStop?price:q.last
+  const why=(q.mark-p.liq)*d<=0?'Liquidation estimate':(trigger-p.stop)*d<=0?'Stop':(trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
   if(why){
    const remain=why==='Target'?Math.floor(p.size*25)/100:0
    const qty=p.left-remain,fill=price*(1-d*slip)
@@ -215,7 +222,7 @@ export function execute(s,q,t,a){
    }
   }
  }
- if(!a||s.lastDecision>=a.end||(!a.live&&a.end>q.ts))return
+ if(!a||s.lastDecision>=(a.slotEnd??a.end)||(!a.live&&a.end>q.ts))return
  if(a.live){
   if(Math.floor(t/B)*B+B!==a.end||p||s.paused||a.pace<a.threshold)return
   if(!a.d)return skip(s,t,a,'No direction yet')
@@ -239,10 +246,11 @@ export function execute(s,q,t,a){
  if(a.live){
   if(!next)return skip(s,t,a,block||'Size too small or stop outside buffer')
   if(next.margin+next.fees>s.balance)return skip(s,t,a,'Insufficient paper margin')
-  if((q.mark-next.stop)*a.d<=0||((a.d>0?q.bid:q.ask)-next.stop)*a.d<=0)return skip(s,t,a,'Spread or mark beyond stop')
+  if((q.mark-next.liq)*a.d<=0||(q.mark-next.stop)*a.d<=0||((a.d>0?q.bid:q.ask)-next.stop)*a.d<=0)return skip(s,t,a,'Spread or mark beyond stop')
  }
  if(!next){s.reason=block||'Stop or liquidation buffer';log(s,t,'Skipped',s.reason);return}
- s.lastDecision=a.end
+ s.lastDecision=a.slotEnd??a.end
+ a.stop=next.stop
  next.opened=t;next.live=!!a.live;next.threshold=a.threshold;next.fills=[];next.initialStop=next.stop;next.entryQuote=q
  next.signal={end:a.end,setup:a.setup,frames:a.f,pace:a.pace,mean:a.mean,candle:a.candle,delta:a.delta,checks:a.gates}
  s.position=next;s.reason='Position open'

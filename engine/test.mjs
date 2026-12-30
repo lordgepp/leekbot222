@@ -19,7 +19,7 @@ let {state,history,rev}=await restore(rpc)
 await assert.rejects(other('claim'))
 const start=900000*2000000,t=start+450000
 const input=(at,price,v=100)=>({quote:{ts:at,mt:at,bid:price,ask:price+.01,last:price,mark:price},
- sets:[96,4,2,1].map(n=>Array.from({length:60},(_,i)=>[start-(60-i)*n*900000,90+i/10,90.1+i/10,89.9+i/10,90.05+i/10,200,0,0,'1'])),
+ sets:[1440,60,30,15,5,3].map(n=>Array.from({length:60},(_,i)=>[(Math.floor(at/(n*60000))-(60-i))*n*60000,90+i/10,90.1+i/10,89.9+i/10,90.05+i/10,200,0,0,'1'])),
  live:{seen:at,t:start,o:99,c:price,l:98,h:110,v},
  tape:{t:start,buy:60,sell:40,tradeTime:at},nextFunding:t+100000,settlements:[]})
 let out=step(state,history,input(t-31000,100,62),t-31000)
@@ -37,13 +37,13 @@ await rpc('release',{rev})
 ;({state,history,rev}=await restore(other))
 assert.equal(state.accounts.P.position.id,uid)
 await assert.rejects(rpc('claim'))
-const sample=input(t+1000,103,130)
+const sample=input(t+1000,105,130)
 sample.settlements=[{rate:.001,at:t+500}]
 out=step(state,history,sample,t+1000)
 assert(state.accounts.P.position.first)
 assert(state.accounts.P.position.funding<0)
 await save(out,other)
-out=step(state,history,input(t+2000,107,140),t+2000)
+out=step(state,history,input(t+2000,108,140),t+2000)
 await save(out,other)
 assert.equal(history.P.length,1)
 assert(history.P[0].net>0&&history.P[0].fills.length===2)
@@ -147,7 +147,10 @@ console.log('Migration, control parity, all five gates, memory, gaps and look-ah
 for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
  for(const d of [-1,1]){
   const model=fresh(),ledger=emptyHistory(),q=input(t,100)
-  if(d===-1)q.tape.sell=120
+  if(d===-1){
+   q.tape.sell=120
+   for(const rows of q.sets)for(const r of rows)for(let i=1;i<=4;i++)r[i]+=12-(r[0]-rows[0][0])/(rows[1][0]-rows[0][0])*.2
+  }
   if(name!=='Core')assert(!control(model,'limits',{mode:name},t-1).rejected)
   step(model,ledger,q,t)
   const pos=model.accounts.P.position
@@ -173,3 +176,44 @@ step(stopped,book,later,t+86400000)
 assert.equal(stopped.accounts.P.lossCount,0)
 assert(control(stopped,'limits',{mode:'Extreme'},t).rejected)
 console.log('Risk modes, daily loss counter, UTC reset and position preservation passed')
+for(const i of [1,2,3,4,5]){
+ const model=fresh(),ledger=emptyHistory(),q=input(t,100)
+ q.sets[i].at(-1)[8]='0'
+ step(model,ledger,q,t)
+ assert(!model.accounts.P.position)
+ assert(model.trends.some(z=>z.d===null))
+}
+for(const d of [-1,1]){
+ const model=fresh(),ledger=emptyHistory(),q=input(t,100)
+ if(d<0){
+  q.tape.sell=120
+  for(const rows of q.sets)for(const r of rows)for(let i=1;i<=4;i++)r[i]+=12-(r[0]-rows[0][0])/(rows[1][0]-rows[0][0])*.2
+ }
+ const mismatch=structuredClone(q)
+ mismatch.tape.sell=d>0?120:40
+ step(model,ledger,mismatch,t)
+ assert(!model.accounts.P.position)
+ step(model,ledger,q,t)
+ const p=model.accounts.P.position
+ assert.equal(p.netStop,.75)
+ assert(Math.abs(p.plannedLoss/p.margin-.75)<1e-8)
+ assert((p.liq-p.stop)*d>0)
+ const edge=input(t+1000,100)
+ edge.quote.bid=edge.quote.ask=p.e*(1-d*.006)
+ step(model,ledger,edge,t+1000)
+ assert(model.accounts.P.position)
+ edge.quote.ts=edge.quote.mt=t+2000
+ edge.quote.bid=edge.quote.ask=p.stop-d*.00001
+ step(model,ledger,edge,t+2000)
+ assert.equal(ledger.P[0].why,'Stop')
+ assert(Math.abs(ledger.P[0].net/p.margin+.75)<.0001)
+}
+const loop=fresh(),journal=emptyHistory()
+step(loop,journal,input(t,100),t)
+step(loop,journal,input(t+1000,99),t+1000)
+assert.equal(journal.P[0].why,'Liquidation estimate')
+step(loop,journal,input(t+2000,100,180),t+2000)
+assert(!loop.accounts.P.position)
+step(loop,journal,input(t+91000,100,180),t+91000)
+assert(loop.accounts.P.position)
+console.log('5/5 closed gate, Core net stops, prior liquidation and 3m re-entry passed')

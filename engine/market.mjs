@@ -1,5 +1,5 @@
-const symbol='ZEC-USDT-SWAP',frames=['1Dutc','1H','30m','15m'],B=900000
-export const bars=['1m','5m','15m','30m','1H','2H','4H','12Hutc','1Dutc','1Wutc','1Mutc']
+const symbol='ZEC-USDT-SWAP',frames=['1Dutc','1H','30m','15m','5m','3m'],B=900000
+export const bars=['1m','5m','15m','30m','1H','2H','4H','12Hutc','1Dutc','1Wutc','1Mutc','3m']
 const allowed=['market/candles','market/history-candles','market/ticker','market/books','public/mark-price','public/funding-rate','public/funding-rate-history']
 async function read(path,args={}){
  if(!allowed.includes(path))throw Error('Public feed only')
