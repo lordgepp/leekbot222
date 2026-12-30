@@ -1,4 +1,4 @@
-import {emptyHistory,fresh,ids} from './core.mjs'
+import {emptyHistory,fresh,ids,configure,presets} from './core.mjs'
 export function storage(env=process.env){
  const instance=crypto.randomUUID()
  async function rpc(op,args={}){
@@ -27,6 +27,11 @@ export async function restore(rpc){
  const restored=state||fresh()
  const defaults=fresh()
  for(const k of ids)restored.accounts[k]??=defaults.accounts[k]
+ if(!presets.some(x=>x.name===restored.accounts.P.limits?.name))configure(restored,'Core',Date.now())
+ for(const k of ids){
+  const a=restored.accounts[k]
+  a.lossCount=history[k].filter(x=>x.net<0&&Math.floor(x.exit/86400000)===a.day).length
+ }
  restored.flow=[]
  return {state:restored,rev,history}
 }

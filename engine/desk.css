@@ -65,3 +65,8 @@ details[open] .outCaret{transform:rotate(180deg)}
 }
 #labTabs button:last-child{border-color:#9570db;color:#ceafff}
 #labTabs button:last-child.active{color:#c2ff68;border-color:currentColor}
+#modeOptions>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:7px 0}
+#modeOptions button{display:grid;gap:4px;padding:8px 2px;font-size:11px;white-space:normal}
+#modeOptions button:disabled{opacity:1;cursor:default}
+#modeOptions button[aria-pressed=true]{background:#2a3525;border-color:#bdff67;color:#bdff67}
+#modeOptions small,#limitNote{font-size:12px;color:#c9bfdc}

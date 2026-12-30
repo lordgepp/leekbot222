@@ -1,11 +1,21 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.1.0'
+export const version='pace-2.2.0'
+export const presets=['Core','Fast','Max'].map((name,i)=>({name,marginPct:4+i*.5,minRiskPct:1,losses:3}))
+export function configure(state,mode,t){
+ const preset=presets.find(x=>x.name===mode)
+ if(!preset)return false
+ for(const a of Object.values(state.accounts))a.limits={...preset}
+ for(const study of [state.study,state.trial])if(study){
+  study.cut=t;study.challenger=null
+ }
+ return true
+}
 const B=900000,day=86400000
 export const ids=Object.keys(names)
 export function fresh(){
- const accounts=Object.fromEntries(ids.map(id=>[id,{...initial(),limits:{risk:5,daily:30,streak:3}}]))
+ const accounts=Object.fromEntries(ids.map(id=>[id,{...initial(),limits:{...presets[0]}}]))
  accounts.P.manual={balance:2000,startingBalance:2000,position:null,trades:[]}
  return {version,accounts,study:{current:'B',round:1,cut:0},checked:0}
 }
@@ -116,7 +126,7 @@ export function step(state,history,packet,t){
   }
   if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
   if(s.lastDecision>=a.end){s.reason='Entry used for this candle';continue}
-  let why=primary.paused?'Emergency pause':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
+  let why=primary.paused?'Emergency pause':s.lossCount>=3?'Three losses today · resumes at 00:00 UTC':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
@@ -148,9 +158,8 @@ export function control(state,action,payload,t){
   if(s.position||!Number.isFinite(n)||n<1||n>1e8||s.balance+n-s.startingBalance<=0)rejected='Change capital while flat and cover prior losses'
   else{s.balance+=n-s.startingBalance;s.startingBalance=n;s.customCapital=true}
  }else if(action==='limits'){
-  const {risk,daily,streak}=payload
-  if(![risk,daily,streak].every(Number.isFinite)||risk<=0||risk>5||daily<=0||daily>30||streak<1||streak>3||!Number.isInteger(streak))rejected='Risk must be positive and within 5 USDT, 30 daily, 3 losses'
-  else s.limits={risk,daily,streak}
+  if(payload.mode===s.limits.name)rejected='Mode already active'
+  else if(!configure(state,payload.mode,t))rejected='Choose Core, Fast or Max'
  }else if(action==='manual'){
   const old=s.manual.position
   rejected=!payload.order?'Missing order':manual(s,q,t,payload.order)

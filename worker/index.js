@@ -65,15 +65,16 @@ export async function quote(){
  check([q.ts,q.mt].every(x=>Math.abs(Date.now()-x)<18000),'Stale exchange quote')
  return q
 }
-export function plan(s,q,budget){
+export function plan(s,q,budget,mode=null){
  const d=s.d,e=(d===1?q.ask:q.bid)*(1+d*slip),stop=s.stop,liq=e*(1-d*.0095)
  const loss=d*(e-stop)+stop*slip+fee*(e+stop*(1+slip))
  if((e-stop)*d<=0||(stop-liq)*d<=e*.001+stop*slip||loss<=0)return null
- const size=Math.floor(Math.min(budget/loss,5000/e)*100)/100
+ const size=Math.floor((mode?mode.balance*mode.marginPct*.01*50/e:Math.min(budget/loss,5000/e))*100)/100
+ if(mode&&(size*loss<mode.balance*mode.minRiskPct*.01||size*loss>budget))return null
  if(size<.01)return null
  const target=r=>(d>0?Math.ceil:Math.floor)(100*(e*(d+fee)+r)/((d-fee)*(1-d*slip)))/100
  const reward=Math.max(3*loss,e/50)
- return {d,e,stop,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ return {plannedLoss:size*loss,mode:mode?.name,entryBalance:mode?.balance,d,e,stop,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -193,7 +194,7 @@ function skip(s,t,a,why){
 export function execute(s,q,t,a){
  const limits=s.limits??{daily:30,streak:3,risk:5}
  const day=Math.floor(t/86400000)
- if(s.day!==day){s.day=day;s.lost=s.streak=0}
+ if(s.day!==day){s.day=day;s.lost=s.streak=s.lossCount=0}
  const p=s.position
  const gap=s.quote&&q.ts-s.quote.ts>30000
  s.quote=q
@@ -209,7 +210,7 @@ export function execute(s,q,t,a){
    log(s,t,why,qty.toFixed(2)+' ZEC at '+fill.toFixed(3))
    if(remain){p.first=true;p.stop=p.e}
    else{
-    const net=p.gross-p.fees+(p.funding||0);s.balance+=net;s.lost+=Math.max(-net,0);s.streak=net<0?s.streak+1:0
+    const net=p.gross-p.fees+(p.funding||0);s.balance+=net;s.lost+=Math.max(-net,0);s.streak=net<0?s.streak+1:0;if(net<0)s.lossCount=(s.lossCount||0)+1
     s.trades.unshift({...p,net,why,fill,exit:t});s.trades=s.trades.slice(0,300);s.position=null;s.reason=why+' · Position closed'
    }
   }
@@ -230,8 +231,11 @@ export function execute(s,q,t,a){
  if(s.paused)block='Entries paused'
  else if(p)block='Position occupied'
  else if(t-a.end>120000||a.end<s.started)block='Waiting for next close'
+ else if(limits.marginPct&&s.lossCount>=3)block='Three losses today · resumes at 00:00 UTC'
  else if(s.lost>=limits.daily||s.streak>=limits.streak||s.balance<=0)block='Daily risk limit'
- const next=block?null:plan(a,q,Math.min(limits.risk,limits.daily-s.lost,s.balance*.01))
+ const mode=limits.marginPct?{...limits,balance:s.balance}:null
+ const next=block?null:plan(a,q,mode?Infinity:Math.min(limits.risk,limits.daily-s.lost,s.balance*.01),mode)
+ if(mode&&!next&&!block)block='Stop buffer or minimum size blocks this mode'
  if(a.live){
   if(!next)return skip(s,t,a,block||'Size too small or stop outside buffer')
   if(next.margin+next.fees>s.balance)return skip(s,t,a,'Insufficient paper margin')

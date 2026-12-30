@@ -144,3 +144,32 @@ for(const k of 'HIJKLM')assert(!sim.accounts[k].position)
 assert(ev.find(e=>e.k==='L'&&e.type==='skip').value.decision.memory.previousId==='stop')
 assert.equal(sim.accounts.M.lastMemory.decision.memory.minutes,3)
 console.log('Migration, control parity, all five gates, memory, gaps and look-ahead checks passed')
+for(const [name,pct] of [['Core',4],['Fast',4.5],['Max',5]]){
+ for(const d of [-1,1]){
+  const model=fresh(),ledger=emptyHistory(),q=input(t,100)
+  if(d===-1)q.tape.sell=120
+  if(name!=='Core')assert(!control(model,'limits',{mode:name},t-1).rejected)
+  step(model,ledger,q,t)
+  const pos=model.accounts.P.position
+  assert.equal(pos.mode,name)
+  assert(pos.margin<=20*pct&&pos.margin>20*pct-.03)
+  assert(pos.plannedLoss>=20&&pos.plannedLoss<27.1)
+  assert.equal(pos.size,model.accounts.G.position.size)
+  control(model,'limits',{mode:'Max'},t+1)
+  assert.equal(pos.mode,name)
+ }
+}
+const stopped=fresh(),book=emptyHistory()
+Object.assign(stopped.accounts.P,{lossCount:2,day:Math.floor(t/86400000),streak:0})
+step(stopped,book,input(t,100),t)
+step(stopped,book,input(t+1000,99),t+1000)
+assert.equal(stopped.accounts.P.lossCount,3)
+stopped.accounts.P.lastDecision=0
+control(stopped,'limits',{mode:'Fast'},t+1100)
+step(stopped,book,input(t+2000,100,140),t+2000)
+assert(!stopped.accounts.P.position&&stopped.accounts.P.reason.includes('Three losses'))
+const later=input(t+86400000,100)
+step(stopped,book,later,t+86400000)
+assert.equal(stopped.accounts.P.lossCount,0)
+assert(control(stopped,'limits',{mode:'Extreme'},t).rejected)
+console.log('Risk modes, daily loss counter, UTC reset and position preservation passed')

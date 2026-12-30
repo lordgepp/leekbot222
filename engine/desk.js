@@ -30,14 +30,33 @@ async function serverRequest(url,opt){
  if(r.status===403){logout();$('authNote').textContent='Owner session expired. Please sign in again.'}
  return r
 }
+let chosenMode='',shownMode=''
+function showModes(s){
+ const l=s.limits
+ if(!l?.marginPct||!s.presets)return
+ if(shownMode!==l.name){chosenMode=shownMode=l.name}
+ $('limitNote').textContent=l.name+' · '+l.marginPct+'% margin · '+(s.lossCount||0)+'/3 losses today. Resets at 00:00 UTC.'
+ const key=[s.balance,l.name,!!ownerToken,chosenMode].join('-')
+ if($('modeOptions').dataset.key===key)return
+ $('modeOptions').dataset.key=key
+ $('modeOptions').innerHTML='<small>Approx. USDT per new trade · 50×</small><div>'+s.presets.map(m=>{
+  const margin=s.balance*m.marginPct/100
+  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+m.marginPct+'%</b><span>'+fmt(margin)+' margin</span><span>~'+fmt(margin*.27)+' risk</span></button>'
+ }).join('')+'</div><small>Risk includes fees and estimated slippage. Applies to all automated paper accounts. Existing positions keep their size.</small>'
+}
+$('modeOptions').onclick=e=>{
+ const m=e.target.closest('button')?.dataset.mode
+ if(!ownerToken||!m)return
+ chosenMode=m;showModes(state);$('modeStatus').textContent=m+' selected'
+}
 $('limitForm').onsubmit=async e=>{
  e.preventDefault()
- const f=Object.fromEntries(new FormData(e.currentTarget))
  try{
-  const r=await serverRequest('?action=limits',{body:JSON.stringify({risk:+f.risk,daily:+f.daily,streak:+f.streak})})
+  const r=await serverRequest('?action=limits',{body:JSON.stringify({mode:chosenMode})})
   if(!r.ok)throw Error()
-  const v=await r.json();$('capitalNote').textContent=v.rejected||'Risk limits saved'
- }catch{$('capitalNote').textContent='Unable to save limits'}
+  const v=await r.json();$('modeStatus').textContent=v.rejected||v.limits.name+' saved'
+  call()
+ }catch{$('modeStatus').textContent='Unable to confirm. Check active mode.'}
 }
 async function downloadHistory(){
  const b=$('save');b.textContent='Exporting…'
@@ -63,11 +82,7 @@ function serverPulse(){
  if(!h)return
  $('release').textContent=h.version+' · '+(ownerToken?'Owner':'Read-only')
  $('pulse').textContent='Uptime '+Math.floor(h.uptime/3600)+'h '+Math.floor(h.uptime/60%60)+'m '+h.uptime%60+'s · '+(online?h.feed:'unknown')+' · quote lag '+(h.latency==null?'—':h.latency+' ms')+' · evaluated '+(h.evaluated?time(h.evaluated):'pending')+' · checkpoint '+time(h.saved)
- if(state.limits){
-  const l=state.limits
-  $('limitNote').textContent='Cap '+fmt(l.risk)+' USDT or 1% · day '+fmt(l.daily)+' USDT · '+l.streak+' losses'
-  if(!$('limitForm').dataset.set){for(const k of Object.keys(l))$('limitForm').elements[k].value=l[k];$('limitForm').dataset.set='1'}
- }
+ showModes(state)
  renderLab()
 }
 const buttons=[...$('labTabs').children]
@@ -75,7 +90,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{tabIndex=i;buttons.forEach((x,j)=>x.classL
 function renderLab(){
  if(!state?.research)return
  const rows=state.research
- const key=JSON.stringify([tabIndex,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
+ const key=JSON.stringify([tabIndex,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
  if(key===labKey)return
  labKey=key
  const p=rows[accountIndex],box=$('labView')
@@ -100,8 +115,8 @@ function renderLab(){
   return
  }
  if(tabIndex===0){
-  const cols=['Account','Open','Trades','Wins %','Net','PF','EV','Max DD','Avg win','Avg loss','Loss run','Long','Short','Fees','Funding','Net / SD','Gaps']
-  box.innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',r.n,r.n?fmt(r.win*100,1):'—',money(r.net),fmt(r.pf),fmt(r.mean),fmt(100*r.dd,1)+'%',fmt(r.avgWin),fmt(r.avgLoss),r.maxStreak,money(r.bySide.Long),money(r.bySide.Short),fmt(r.fees),fmt(r.funding),fmt(r.riskAdjusted),r.gaps].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>Scroll sideways for all metrics. Closed USDT results · PF = profit factor · EV = mean net per trade · DD = closed equity drawdown · Net / SD = mean divided by sample deviation. F requires 20% pace growth over 30–60s and 1.0× pace.</small>'
+  const cols=['Account','Open','Losses today','Trades','Wins %','Net','PF','EV','Max DD','Avg win','Avg loss','Loss run','Long','Short','Fees','Funding','Net / SD','Gaps']
+  box.innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',(r.lossCount||0)+'/3',r.n,r.n?fmt(r.win*100,1):'—',money(r.net),fmt(r.pf),fmt(r.mean),fmt(100*r.dd,1)+'%',fmt(r.avgWin),fmt(r.avgLoss),r.maxStreak,money(r.bySide.Long),money(r.bySide.Short),fmt(r.fees),fmt(r.funding),fmt(r.riskAdjusted),r.gaps].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>Scroll sideways for all metrics. Closed USDT results · PF = profit factor · EV = mean net per trade · DD = closed equity drawdown · Net / SD = mean divided by sample deviation. F requires 20% pace growth over 30–60s and 1.0× pace.</small>'
  }else if(tabIndex===1){
   const a=p.curve,low=Math.min(...a),high=Math.max(...a)
   const points=a.map((v,i)=>(6+688*i/Math.max(a.length-1,1))+','+(high===low?85:160-150*(v-low)/(high-low))).join(' ')
