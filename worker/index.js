@@ -72,7 +72,9 @@ export function plan(s,q,budget,mode=null){
  const core=mode?.name==='Core'
  // Four lots per Core entry unit so both exits are exact 0.01 ZEC lots.
  const units=core?25:100
- const size=Math.floor((mode?mode.balance*mode.marginPct*.01*50/e:Math.min(budget/loss,5000/e))*units)/units
+ const marginBudget=mode?(mode.fixedMargin??mode.balance*mode.marginPct*.01):null
+ if(mode&&(!(marginBudget>0)||marginBudget>mode.balance))return null
+ const size=Math.floor((mode?marginBudget*50/e:Math.min(budget/loss,5000/e))*units)/units
  if(size<.01)return null
  const target=r=>{
   const price=(e*(d+fee)+r)/((d-fee)*(1-d*slip))
@@ -80,7 +82,7 @@ export function plan(s,q,budget,mode=null){
  }
  const risk=core?e/50:loss
  const reward=core ? .75*e/50:Math.max(3*risk,e/50)
- return {plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:core?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:core?1:null,partialReturn:core ? .75:null,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ return {marginBudget,plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:core?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:core?1:null,partialReturn:core ? .75:null,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -250,9 +252,10 @@ export function execute(s,q,t,a){
  if(s.paused)block='Entries paused'
  else if(p)block='Position occupied'
  else if(t-a.end>120000||a.end<s.started)block='Waiting for next close'
- else if(limits.marginPct&&s.lossCount>=3)block='Three losses today · resumes at 00:00 UTC'
+ else if((limits.marginPct||limits.fixedMargin)&&s.lossCount>=3)block='Three losses today · resumes at 00:00 UTC'
  else if(s.lost>=limits.daily||s.streak>=limits.streak||s.balance<=0)block='Daily risk limit'
- const mode=limits.marginPct?{...limits,balance:s.balance}:null
+ else if(limits.fixedMargin>s.balance)block='Insufficient paper balance for fixed margin'
+ const mode=(limits.marginPct||limits.fixedMargin)?{...limits,balance:s.balance}:null
  const next=block?null:plan(a,q,mode?Infinity:Math.min(limits.risk,limits.daily-s.lost,s.balance*.01),mode)
  if(mode&&!next&&!block)block='Stop buffer or minimum size blocks this mode'
  if(a.live){

@@ -144,7 +144,7 @@ for(const k of 'HIJKLM')assert(!sim.accounts[k].position)
 assert(ev.find(e=>e.k==='L'&&e.type==='skip').value.decision.memory.previousId==='stop')
 assert.equal(sim.accounts.M.lastMemory.decision.memory.minutes,3)
 console.log('Migration, control parity, all five gates, memory, gaps and look-ahead checks passed')
-for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
+for(const [name,pct] of [['Core',null],['Fast',3.5],['Max',5]]){
  for(const d of [-1,1]){
   const model=fresh(),ledger=emptyHistory(),q=input(t,100)
   if(d===-1){
@@ -155,8 +155,9 @@ for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
   step(model,ledger,q,t)
   const pos=model.accounts.P.position
   assert.equal(pos.mode,name)
-  assert(pos.margin<=20*pct&&pos.margin>20*pct-(name==="Core"?.081:.03))
-  assert.equal(model.accounts.P.balance*pct/100,{Core:40,Fast:70,Max:100}[name])
+  const budget=pct===null?100:model.accounts.P.balance*pct/100
+  assert.equal(pos.marginBudget,budget)
+  assert(pos.margin<=budget&&pos.margin>budget-(name==='Core' ? .081 : .03))
   assert.equal(pos.size,model.accounts.G.position.size)
   control(model,'limits',{mode:'Max'},t+1)
   assert.equal(pos.mode,name)
@@ -233,3 +234,17 @@ assert(!loop.accounts.P.position)
 step(loop,journal,input(t+91000,100,180),t+91000)
 assert(loop.accounts.P.position)
 console.log('5/5 closed gate, Core net stops, prior liquidation and 3m re-entry passed')
+for(const balance of [99,101,1997.80,4000]){
+ const old=fresh()
+ old.accounts.P.balance=balance
+ old.accounts.P.limits={name:'Core',marginPct:2,losses:3}
+ const {state:migrated,history:journal}=await restore(async op=>op==='claim'?{state:old,rev:1}:[])
+ const account=migrated.accounts.P
+ assert.equal(account.limits.fixedMargin,100)
+ step(migrated,journal,input(t,100),t)
+ assert.equal(account.balance,balance)
+ if(balance<102){assert(!account.position);continue}
+ assert.equal(account.position.marginBudget,100)
+ assert(account.position.margin<=100&&account.position.margin>99.91)
+}
+console.log('Core fixed margin, migration and insufficient funds passed')

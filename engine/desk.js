@@ -33,16 +33,16 @@ async function serverRequest(url,opt){
 let chosenMode='',shownMode=''
 function showModes(s){
  const l=s.limits
- if(!l?.marginPct||!s.presets)return
+ if(!(l?.fixedMargin||l?.marginPct)||!s.presets)return
  if(shownMode!==l.name){chosenMode=shownMode=l.name}
- $('limitNote').textContent=l.name+' · '+l.marginPct+'% margin · '+(s.lossCount||0)+'/3 losses today. Resets at 00:00 UTC.'
+ $('limitNote').textContent=l.name+' · '+(l.fixedMargin?l.fixedMargin+' USDT fixed':l.marginPct+'%')+' margin · '+(s.lossCount||0)+'/3 losses today. Resets at 00:00 UTC.'
  const key=[s.balance,l.name,!!ownerToken,chosenMode].join('-')
  if($('modeOptions').dataset.key===key)return
  $('modeOptions').dataset.key=key
  $('modeOptions').innerHTML='<small>Approx. USDT per new trade · 50×</small><div>'+s.presets.map(m=>{
-  const margin=s.balance*m.marginPct/100
-  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+m.marginPct+'%</b><span>'+fmt(margin)+' margin</span></button>'
- }).join('')+'</div><small>Margin scales with balance. Size rounds down in 0.04 ZEC increments for Core and 0.01 ZEC otherwise. Applies to all automated paper accounts. Existing positions keep their size.</small>'
+  const margin=m.fixedMargin??s.balance*m.marginPct/100
+  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+(m.fixedMargin?'Fixed':m.marginPct+'%')+'</b><span>'+fmt(margin)+' margin</span></button>'
+ }).join('')+'</div><small>Core uses a fixed 100 USDT budget. Fast and Max scale with balance. Size rounds down in 0.04 ZEC increments for Core and 0.01 ZEC otherwise. Applies to all automated paper accounts. Existing positions keep their size.</small>'
 }
 $('modeOptions').onclick=e=>{
  const m=e.target.closest('button')?.dataset.mode
