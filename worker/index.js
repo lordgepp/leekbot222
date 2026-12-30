@@ -69,14 +69,18 @@ export function plan(s,q,budget,mode=null){
  const d=s.d,e=(d===1?q.ask:q.bid)*(1+d*slip),stop=s.stop,liq=e*(1-d*.0095)
  const loss=d*(e-stop)+stop*slip+fee*(e+stop*(1+slip))
  if((e-stop)*d<=0||(stop-liq)*d<=e*.001+stop*slip||loss<=0)return null
- const size=Math.floor((mode?mode.balance*mode.marginPct*.01*50/e:Math.min(budget/loss,5000/e))*100)/100
-
- if(size<.01)return null
- const target=r=>(d>0?Math.ceil:Math.floor)(100*(e*(d+fee)+r)/((d-fee)*(1-d*slip)))/100
  const core=mode?.name==='Core'
- const risk=core ? .75*e/50:loss
- const reward=Math.max(3*risk,e/50)
- return {plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:core?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:core ? .75:null,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ // Four lots per Core entry unit so both exits are exact 0.01 ZEC lots.
+ const units=core?25:100
+ const size=Math.floor((mode?mode.balance*mode.marginPct*.01*50/e:Math.min(budget/loss,5000/e))*units)/units
+ if(size<.01)return null
+ const target=r=>{
+  const price=(e*(d+fee)+r)/((d-fee)*(1-d*slip))
+  return core?price:(d>0?Math.ceil:Math.floor)(100*price)/100
+ }
+ const risk=core?e/50:loss
+ const reward=core ? .75*e/50:Math.max(3*risk,e/50)
+ return {plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:core?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:core?1:null,partialReturn:core ? .75:null,liq,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -207,15 +211,23 @@ export function execute(s,q,t,a){
    // Executable quote that would realize the net stop after both fees and settled funding.
    p.stop=(d*p.e*p.left+p.fees-p.gross-(p.funding||0)-p.netStop*p.margin)/((d-fee)*(1-d*slip)*p.left)
   }
+  if(p.partialReturn){
+   // Allocate pre-partial funding pro rata. Later settlements belong to the runner alone.
+   const carried=p.fundingAtPartial??(p.funding||0)
+   const fundingPerUnit=carried/p.size+((p.funding||0)-carried)/p.left
+   const level=r=>(p.e*(d+fee+r/50)-fundingPerUnit)/((d-fee)*(1-d*slip))
+   if(!p.first)p.tp=level(p.partialReturn)
+   p.runner=level(3)
+  }
   const trigger=p.netStop?price:q.last
   const why=(q.mark-p.liq)*d<=0?'Liquidation estimate':(trigger-p.stop)*d<=0?'Stop':(trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
   if(why){
-   const remain=why==='Target'?Math.floor(p.size*25)/100:0
+   const remain=why==='Target'?(p.partialReturn?p.size/4:Math.floor(p.size*25)/100):0
    const qty=p.left-remain,fill=price*(1-d*slip)
    p.fills.push({t,why,qty,fill,quote:q})
    p.gross+=qty*d*(fill-p.e);p.fees+=fill*qty*fee;p.left=remain
    log(s,t,why,qty.toFixed(2)+' ZEC at '+fill.toFixed(3))
-   if(remain){p.first=true;p.stop=p.e}
+   if(remain){p.first=true;p.stop=p.e;p.fundingAtPartial=p.funding||0}
    else{
     const net=p.gross-p.fees+(p.funding||0);s.balance+=net;s.lost+=Math.max(-net,0);s.streak=net<0?s.streak+1:0;if(net<0)s.lossCount=(s.lossCount||0)+1
     s.trades.unshift({...p,net,why,fill,exit:t});s.trades=s.trades.slice(0,300);s.position=null;s.reason=why+' · Position closed'

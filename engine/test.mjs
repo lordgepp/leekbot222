@@ -155,7 +155,7 @@ for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
   step(model,ledger,q,t)
   const pos=model.accounts.P.position
   assert.equal(pos.mode,name)
-  assert(pos.margin<=20*pct&&pos.margin>20*pct-.03)
+  assert(pos.margin<=20*pct&&pos.margin>20*pct-(name==="Core"?.081:.03))
   assert.equal(model.accounts.P.balance*pct/100,{Core:40,Fast:70,Max:100}[name])
   assert.equal(pos.size,model.accounts.G.position.size)
   control(model,'limits',{mode:'Max'},t+1)
@@ -195,9 +195,25 @@ for(const d of [-1,1]){
  assert(!model.accounts.P.position)
  step(model,ledger,q,t)
  const p=model.accounts.P.position
- assert.equal(p.netStop,.75)
- assert(Math.abs(p.plannedLoss/p.margin-.75)<1e-8)
+ assert.equal(p.netStop,1)
+ assert(Math.abs(p.plannedLoss/p.margin-1)<1e-8)
  assert((p.liq-p.stop)*d>0)
+ const profit=structuredClone(model),wins=emptyHistory(),trade=profit.accounts.P.position
+ const tick=(dt,px)=>{
+  const snap=input(t+dt,100)
+  snap.quote.bid=snap.quote.ask=px
+  step(profit,wins,snap,t+dt)
+ }
+ tick(1,trade.tp-d*.001)
+ assert(!trade.first)
+ tick(2,trade.tp+d*.000001)
+ assert(trade.first)
+ assert.equal(trade.left,trade.size/4)
+ assert.equal(trade.stop,trade.e)
+ assert(Math.abs((trade.gross-trade.fees+trade.left*trade.e*.0005)/trade.margin-.5625)<.00001)
+ tick(3,trade.runner+d*.000001)
+ assert.equal(wins.P[0].why,'Runner')
+ assert(Math.abs(wins.P[0].net/trade.margin-1.3125)<.00001)
  const edge=input(t+1000,100)
  edge.quote.bid=edge.quote.ask=p.e*(1-d*.006)
  step(model,ledger,edge,t+1000)
@@ -206,7 +222,7 @@ for(const d of [-1,1]){
  edge.quote.bid=edge.quote.ask=p.stop-d*.00001
  step(model,ledger,edge,t+2000)
  assert.equal(ledger.P[0].why,'Stop')
- assert(Math.abs(ledger.P[0].net/p.margin+.75)<.0001)
+ assert(Math.abs(ledger.P[0].net/p.margin+1)<.0001)
 }
 const loop=fresh(),journal=emptyHistory()
 step(loop,journal,input(t,100),t)
