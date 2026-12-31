@@ -756,3 +756,63 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert(!m.accounts.P.position&&m.accounts.N.position)
  console.log('G · opposing 3m and 5m, 1.8x, independent recovery, no chase, stale and missing inputs passed')
 }
+
+{
+ const {initCapture,advanceCapture,enroll,describe,observeCapture}=await import('./capture.mjs')
+ const {plan}=await import('../worker/index.js')
+ const {presets}=await import('./core.mjs')
+ for(const d of [1,-1]){
+  const a=input(t,100),config={...presets[0],balance:2000}
+  a.nextFunding=t+1e8
+  const p={...plan({d,full3R:true},a.quote,0,config),id:'matched',opened:t}
+  const events=[],emit=(kind,data)=>events.push({kind,data})
+  const original=JSON.stringify(p)
+  const ctx={...describe(null,null,p),presets}
+  let v=initCapture()
+  enroll(v,p,a,t,ctx,emit)
+  const tick=(n,move)=>{
+   const at=t+n*1000,x=p.e+d*move
+   const m={atr:1,levels:{'3m support':104,'3m resistance':96},fast:{ready:true,delta:-d,move:-d},slow:{ready:true,delta:-d,move:-d}}
+   advanceCapture(v,{...a,quote:{ts:at,bid:x,ask:x,mark:x},micro:m},at,emit)
+  }
+  assert(v.jobs[0].paths.every(r=>r.e===p.e&&r.n===p.size))
+  tick(1,6.5)
+  const paths=v.jobs[0].paths
+  assert.equal(paths[0].why,'Target')
+  assert(Math.abs(paths[1].left-.25*p.size)<1e-8)
+  assert(Math.abs(paths[2].left-.5*p.size)<1e-8)
+  tick(16,8)
+  assert.equal(paths[5].why,'Momentum faded');assert.equal(paths[6].why,'Opposing flow')
+  tick(17,5);assert.equal(paths[4].why,'Trail')
+  v=JSON.parse(JSON.stringify(v))
+  for(let n=18;n<3620;n+=10)tick(n,-4)
+  assert.equal(v.jobs.length,0)
+  assert.equal(v.bins.Primary.n,1)
+  assert.equal(v.bins.lift0.sum,0)
+  assert.equal(JSON.stringify(p),original)
+  assert.equal(events.at(-1).kind,'capture-result')
+  enroll(v,p,a,t+4000000,ctx,emit)
+  assert.equal(v.jobs[0].memory.n,1)
+  advanceCapture(v,a,t+4020000,emit)
+  assert.equal(v.excluded,1)
+  const w=initCapture()
+  enroll(w,p,a,t,ctx,emit)
+  advanceCapture(w,{...a,quote:{bid:100,ask:100,mark:100-d*1.8}},t+500,emit)
+  assert.equal(w.jobs[0].modes.Max[1].why,'Liquidation estimate')
+  assert(!w.jobs[0].modes.Max[0].end)
+ }
+ const q=input(t,100),v=initCapture(),m=fresh()
+ q.nextFunding=t+1e8
+ step(m,emptyHistory(),q,t)
+ assert.equal(m.brain.capture.jobs.length,1)
+ assert(!m.brain.capture.errors)
+ const {report}=await import('./report.mjs'),{names}=await import('./study.mjs')
+ assert.equal(report(m,emptyHistory(),names).capture.pending,1)
+ const stub={...q,micro:{...q.micro,levels:{'3m resistance':99}}},signal={d:1,pace:1,recovery:{move:1}}
+ const account={limits:presets[0],balance:2000,reason:'Pullback missing'}
+ for(const n of [0,1])observeCapture(v,stub,t+n,signal,m.trends,{signals:{},levels:[]},account,presets,()=>{})
+ assert.equal(v.jobs.length,1)
+ assert.equal(v.jobs[0].tag,'Breakout · Flat')
+ assert(!account.position)
+ console.log('V3.5 matched paths, liquidation, isolation, restart, prior-only memory, rejected entry and deduplication passed')
+}

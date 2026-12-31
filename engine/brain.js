@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator','Move capture']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -139,12 +139,32 @@
   else prob3=+e.target.value
   e.target.blur();draw()
  })
+ function captureView(v){
+  if(!v)return '<p>Waiting for the first research evaluation.</p>'
+  const z=v.live,b=v.bins,avg=k=>b[k]?.n?num(b[k].sum/b[k].n):'—'
+  return title('Move capture · shadow research')+
+   '<p>Strategy G retains the full 3R exit. Each matched study copies one primary entry. Results stay separate from account P&L. R is that trade’s planned loss.</p>'+
+   cards([['Matched sets',b.Primary?.n||0],['In progress',v.pending],['Mean giveback · R',avg('Giveback')],['Best move after exit · mean R',avg('After exit')],['Excluded / capacity skips',v.excluded+' / '+v.skips],['Research errors',v.errors]])+
+   '<p>Best move measures the most favorable quote within one hour after closing. It is hindsight, not a realizable return. Sets complete after all paths resolve and the follow-up ends.</p>'+
+   title('Same entry · seven exits')+tbl('Exit|Sets|Mean R|Lift vs 3R|Drawdown R¹|Later entries blocked',v.labels.map((k,i)=>[k,b[k]?.n||0,avg(k),avg('lift'+i),num(b[k]?.dd),b['blocked'+i]?.sum??'—']))+
+   '<p>¹ In study completion order. Overlapping trades make this different from portfolio drawdown. A and B protect the remainder at estimated break-even. C–F start trailing or monitoring flow after 3R. All paths have a 24h research cutoff.</p>'+
+   title('Missed moves · sampled once per 15 min per side and category')+
+   tbl('Setup and position|Episodes|Resolved shadows|Mean R',Object.entries(v.episodes).map(([k,n])=>[k,n,b[k]?.n||0,avg(k)]))+
+   '<p>Same-side exposure counts as participation. Shadow trades can overlap. Failed flow means price disagreed with net pressure.</p>'+
+   title('50× · same entry time, different margin models')+
+   tbl('Mode|Pairs|Stop only · R|Isolated · R|Liquidations',['Core','Fast','Max'].map(k=>[k,b[k+' stop']?.n||0,avg(k+' stop'),avg(k+' isolated'),b[k+' liquidations']?.sum??'—']))+
+   '<p>Mark-based isolated estimate with stored maintenance tiers. Real fills, liquidation charges and tier changes may differ.</p>'+
+   title('Current setup · research only')+(z?cards([['Environment',z.env],['Opportunity',z.type||'Unclassified'],['15s / 60s',z.pair.join(' / ')],['ATR',num(z.atr)],['Invalidation',num(z.invalid)],['Risk-capped ZEC',num(z.qty)],['Room · R',num(z.room)],['Daily VWAP distance · ATR',num(z.extended)] ]):'<p>Waiting for a current directional sample at 1× pace.</p>')+
+   title('Completed studies · prior evidence at entry')+tbl('Start|Setup|Environment|First min adverse|Exit|Net R|Prior cases|Forward mean R',v.recent.map(r=>[dt(r.t),r.tag,r.env,pc(r.early),r.why,num(r.R),r.memory.n,num(r.memory.forward)]))+
+   '<p>First 30 comparable completed cases form the reference. Later cases are tracked separately. No automatic promotion.</p>'
+ }
  function draw(){
   const s=data
   if(!s||s.pending)return
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
-  if(index===16)h=weekly3R()
+  if(index===17)h=captureView(s.capture)
+  else if(index===16)h=weekly3R()
   else if(index>=9)h=draw32(s,index)
   else if(index===0){
    h=cards([['Signal checks',s.decisions||0],['1× bars observed',s.signals||0],['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
@@ -211,6 +231,7 @@
  const nav=$('brainNav')
  tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===0)
  b.onclick=()=>{index=i;[...nav.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));$('brainBody').innerHTML='';draw()};nav.append(b)})
+ if(location.hash==='#capture'){nav.children[17].click();document.getElementById('brain').scrollIntoView()}
  if(location.hash==='#calculator3R'){nav.children[16].click();document.getElementById('brain').scrollIntoView()}
  $('brainLink').onclick=()=>$('brain').scrollIntoView({block:'start',behavior:'smooth'})
  async function loadBrain(){

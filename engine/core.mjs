@@ -7,7 +7,8 @@ import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
 import {exits,setExit,updateExit} from './exits.mjs'
 import {advance,begin} from './forward.mjs'
 import {track,newPath,lossScreens,init32,roll,grade,context32} from './evidence.mjs'
-export const version='pace-3.4.0'
+import {initCapture,observeCapture} from './capture.mjs'
+export const version='pace-3.5.0-research'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -333,6 +334,13 @@ export function step(state,history,packet,t){
    else emit('coverage',{reason:'Alternative exit queue full'})
   }
   event(out,k,t,'open',structuredClone(s.position))
+ }
+ const capture=brain.capture??=initCapture()
+ try{
+  observeCapture(capture,packet,t,a,state.trends,location,primary,presets,(type,row)=>event(out,'R35',t,type,structuredClone(row)))
+ }catch(err){
+  capture.errors=(capture.errors||0)+1;capture.excluded+=capture.jobs.length;capture.jobs=[]
+  event(out,'R35',t,'capture-error',{message:String(err.message).slice(0,140)})
  }
  observe(brain,state,t,emit,(k,type,value)=>event(out,k,t,type,value))
  if(closed){
