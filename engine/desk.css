@@ -197,3 +197,7 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 .path31>div{padding:12px;background:linear-gradient(120deg,#241c39,#161425);border:1px solid #3f335c;border-radius:12px;overflow-wrap:anywhere}
 .path31 b{display:block;color:#c7a4ff;font:700 12px monospace;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
 .path31 span{font-size:14px;line-height:1.4;color:#f2edff}
+#book .tabs{flex-wrap:wrap}
+#versionNote,.ledgerGroup h4{color:#caaaff;font:700 13px monospace;margin:14px 0 6px}
+.ledgerGroup h4{font-size:17px;border-top:1px solid #473657;padding-top:12px}
+.ledgerScore{display:flex;flex-wrap:wrap;gap:6px 12px;font:600 12px monospace;color:#ccc1df;margin:10px 0}

@@ -20,6 +20,21 @@ export function refillDecember(state,history,t){
  event(out,'P',t,'deposit',s.dec31Receipt)
  return out
 }
+// One-time top-up, bound to the original primary ledger and strategy release.
+export function refill31(state,history,t){
+ const s=state.accounts.P
+ if(state.version!=='pace-3.1.0'||s.refill31||s.dec31Receipt?.t!==1798725762276||
+   !history.P.some(x=>x.id==='8fd193e9-8f4d-4736-b8bc-35b3f7f34554'))return []
+ const p=s.position,before=s.balance+(p?p.gross-p.fees+(p.funding||0):0)
+ const amount=Math.max(0,2000-before)
+ if(!Number.isFinite(amount))return []
+ s.balance+=amount;s.startingBalance+=amount;s.customCapital=true
+ s.refill31={t,before,amount,after:before+amount,version:state.version}
+ const out=[]
+ log(s,t,'Paper deposit','+'+amount.toFixed(2)+' USDT · v3.1.0 · history preserved')
+ event(out,'P',t,'deposit',s.refill31)
+ return out
+}
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
  if(!preset)return false

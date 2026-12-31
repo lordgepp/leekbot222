@@ -302,3 +302,53 @@ function showPositions(p,m,q,t){
  const markup=cards.join('')||'<div class=flatTrade><strong>'+(state?'No open positions':'Loading positions…')+'</strong><span>'+(state?(state.paused?'Bot paused':failed||state.error?'Feed delayed':'Watching ZEC / USDT'):'')+'</span></div>'
  if($('posRows').innerHTML!==markup)$('posRows').innerHTML=markup
 }
+
+let olderTrades=[],olderEnd,loadingOlder=false,olderFailure=false
+async function loadOlder(){
+ if(loadingOlder||!olderEnd)return
+ loadingOlder=true
+ try{
+  const res=await fetch(api+'/primary-archive?end='+olderEnd,{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  if(!res.ok)throw Error()
+  const page=await res.json()
+  if(!(page.next<olderEnd)||!page.rows.length)throw Error()
+  olderTrades.push(...page.rows);olderEnd=page.next;olderFailure=false
+ }catch{olderFailure=true}
+ finally{loadingOlder=false;render()}
+}
+function renderLedger(s,card){
+ const journal=$('journal'),summary=$('summaryLine'),note=$('versionNote')
+ const version=s.runtime.version
+ const label=v=>/^pace-\d+\.\d+\.\d+$/.test(v)?'v'+v.slice(5):'Legacy'
+ const score=trades=>historyScore({trades,balance:trades.reduce((a,x)=>a+x.net,0),startingBalance:0})
+ const count=s.historySize??s.trades.length
+ // The cursor indexes closes from oldest to newest. Keep the rolling page in sync.
+ if(olderEnd===undefined)olderEnd=Math.max(0,count-s.trades.length)
+ if(count-s.trades.length>olderEnd+olderTrades.length){
+  olderEnd=count-s.trades.length;olderTrades=[]
+ }
+ const rows=s.trades.concat(olderTrades)
+ const current=rows.filter(x=>x.version===version),past=rows.filter(x=>x.version!==version)
+ $('trades').textContent='Current '+label(version)
+ summary.hidden=view!=='trades'
+ note.textContent=view==='events'?'':view==='versions'?'Previous strategies · grouped by version at entry':label(version)+' · closed trades only'
+ if(view==='trades')summary.innerHTML=score(current)
+ const key=[view,version,count,rows.length,olderFailure].join('/')
+ if(view!=='events'&&journal.dataset.ledger===key)return
+ journal.dataset.ledger=key
+ if(view==='events'){
+  journal.innerHTML=s.log.map(x=>'<div class=line><span>'+dt(x.t)+'</span><b>'+x.what+'</b><span>'+x.detail+'</span></div>').join('')||'<p>No decisions yet.</p>'
+  return
+ }
+ if(view==='trades')journal.innerHTML=current.map(card).join('')||'<p class=muted>No closed trades on '+label(version)+' yet. Earlier results are in Past versions.</p>'
+ else{
+  const groups=new Map()
+  for(const x of past){if(!groups.has(x.version))groups.set(x.version,[]);groups.get(x.version).push(x)}
+  journal.innerHTML=[...groups].map(([v,list])=>'<section class=ledgerGroup><h4>'+label(v)+'</h4><div class=ledgerScore>'+score(list)+'</div>'+list.map(card).join('')+'</section>').join('')||'<p>No previous versions loaded.</p>'
+ }
+ if(olderEnd){
+  const more=document.createElement('button')
+  more.textContent=(olderFailure?'Retry older trades':'Load older trades')+' · '+olderEnd+' remaining • totals for loaded trades'
+  more.onclick=loadOlder;journal.append(more)
+ }
+}

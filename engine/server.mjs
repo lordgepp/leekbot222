@@ -4,7 +4,7 @@ import {report} from './report.mjs'
 import http from 'node:http'
 import {storage,restore,scanPages} from './db.mjs'
 import {Feed,bars} from './market.mjs'
-import {refillDecember,step,control,ids,version,presets} from './core.mjs'
+import {refillDecember,refill31,step,control,ids,version,presets} from './core.mjs'
 import {stopIds,trendIds,trendRule} from './experiments.mjs'
 import {metrics,names} from './study.mjs'
 const env=process.env
@@ -34,7 +34,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  function view(){
   const p=state.accounts.P
   return {...p,presets,archive:feed.historyStatus(),checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
-    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,stopStudy:state.stopStudy,
+    historySize:history.P.length,trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,stopStudy:state.stopStudy,
     trendStudy:state.trendStudy,
     trendRows:state.trendStudy?trendIds.map(id=>{
      const account=state.accounts[id],pos=account.position
@@ -128,6 +128,11 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
      res.writeHead(200,headers);return res.end(reportCache)
     }
     if(path==='/state')return send(200,view())
+    if(path==='/primary-archive'){
+     const end=Math.min(history.P.length,Math.max(0,Number.parseInt(url.searchParams.get('end'),10)||0))
+     const start=Math.max(0,end-100)
+     return send(200,{next:start,rows:history.P.slice(start,end).reverse()})
+    }
     if(path==='/history')return send(200,await rpc('history',{after:Math.max(0,Number(url.searchParams.get('after'))||0)}))
     if(path==='/candles'&&bars.includes(url.searchParams.get('bar')))return send(200,await rpc('candles',{bar:url.searchParams.get('bar'),end:Number(url.searchParams.get('end'))||Date.now()}))
     return send(404,{})
@@ -153,14 +158,14 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    const restored=await restore(rpc)
    ;({state,history,rev}=restored)
    feed=makeFeed(tick);feed.cursors={...state.cursors};feed.audit=()=>scanPages(rpc,bars,()=>exiting)
-   const deposits=refillDecember(state,history,Date.now())
+   const deposits=[...refillDecember(state,history,Date.now()),...refill31(state,history,Date.now())]
    refresh()
    if(state.version!==version){
     const from=state.version
     // Entry schema and mode, not release time, identify compatible evidence.
     state.version=version
     await persist([...deposits,{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from,to:version}}])
-   }
+   }else if(deposits.length)await persist(deposits)
    similar=state.brain?.current?.memory?.examples||[]
    await persist([])
    ready=true;bootError=null;feed.start();timer=setInterval(tick,500)

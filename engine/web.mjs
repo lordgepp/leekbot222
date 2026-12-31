@@ -149,7 +149,13 @@ splice('<section id=positionsPanel>', '<section id=book>', `<section id=position
 <details id=accountMath><summary><span>Bot account</span><span id=cashView></span></summary>
 <div id=mathRows></div><small id=cashNote></small></details></section>
 `)
-html=html.replace(" $('summaryLine').innerHTML=historyScore(s)", " $('summaryLine').innerHTML=historyScore(s);$('summaryLine').hidden=view!=='trades'")
+const card=html.split("x.detail+'</span></div>':")[1]?.split(").join('')||'<p class=muted>No '")[0]
+if(!card?.startsWith("'<details><summary>'+historyCard")||!card.endsWith("+'</details>'"))throw Error('Journal markup changed')
+splice(" if(!$('journal').querySelector('details[open]')"," $('journal').dataset.count=String(s.trades.length)", " renderLedger(s,x=>"+card+")\n")
+html=html.replace(" $('summaryLine').innerHTML=historyScore(s)","")
+ .replace('id=trades class=active>Closed trades</button>', 'id=trades class=active>Current version</button><button id=versions>Past versions</button>')
+ .replace('<div id=summaryLine>', '<div id=versionNote></div><div id=summaryLine>')
+ .replaceAll("['events','trades']","['events','trades','versions']")
 html=html.replace('</script>',()=>read('engine/brain.js')+'\n</script>')
 if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
 new Function(html.split('<script>')[1].split('</script>')[0])

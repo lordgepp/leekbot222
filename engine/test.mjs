@@ -589,3 +589,20 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert.equal(otherLab.accounts.MX.position.model,'stop-only')
  console.log('3.1 print profile, VWAP, warmup, flow, reversal, paired exits, trigger expiry, leakage, isolation and primary parity passed')
 }
+
+{
+ const {refill31}=await import('./core.mjs')
+ const ledger=fresh(),a=ledger.accounts.P,h=emptyHistory()
+ a.balance=1901.9837081761614;a.startingBalance=2173.2647285588782
+ h.P.push({id:'8fd193e9-8f4d-4736-b8bc-35b3f7f34554'})
+ assert.equal(refill31(ledger,h,t).length,0)
+ a.dec31Receipt={t:1798725762276}
+ const prior=a.balance-a.startingBalance
+ assert.equal(refill31(ledger,h,t)[0].type,'deposit')
+ assert.equal(a.balance,2000)
+ assert(Math.abs(a.balance-a.startingBalance-prior)<1e-9)
+ a.balance-=20
+ assert.equal(refill31(structuredClone(ledger),h,t+1000).length,0)
+ assert.equal(ledger.accounts.A.balance,2000)
+ console.log('Ledger-specific refill preserves net outcomes and cannot repeat after restart')
+}
