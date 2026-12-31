@@ -215,7 +215,7 @@ function cashView(s,net){
   if(el.dataset.fill!==key){
    el.dataset.fill=key
    el.innerHTML='<details><summary>'+historyCard(p,f)+'</summary>'+
-    line('First target filled',fmt(f.qty)+' ZEC at '+fmt(f.fill))+
+    line('First target filled',usdSize(f.qty,f.fill)+' at '+fmt(f.fill))+
     line('Gross profit',resultAmount(p.gross)+' USDT')+line('Fees paid','−'+fmt(p.fees,4))+
     line('Funding',resultAmount(p.funding))+line('Remaining target',fmt(p.runner))+
     line('Feed gap',p.gap?'Yes':'No')+'<small>Counted as a win or loss once the remaining position closes.</small></details>'
@@ -233,7 +233,7 @@ function historyCard(x,partial=null){
  const badge=open?(n>0?'Partial gain':n<0?'Partial loss':'Partial exit'):(n>0?'Win':n<0?'Loss':'Break-even')
  const arrow=n>0?'M5 15L15 5M6 5H15V14':n<0?'M5 5L15 15M6 15H15V6':'M4 10H16'
  const when=dt(open?partial.t:x.exit)
- const note=open?fmt(100*partial.qty/x.size,0)+'% closed · '+fmt(x.left)+' ZEC open':x.why+(x.gap?' · Feed gap':'')
+ const note=open?fmt(100*partial.qty/x.size,0)+'% closed · '+usdSize(x.left,x.e)+' open at entry':x.why+(x.gap?' · Feed gap':'')
  const sub=open?'Net so far':x.margin>0?resultAmount(100*n/x.margin)+'% on margin':'Net P&L'
  return '<span class="outcome '+tone+'"><span class=outIcon aria-hidden=true><svg width="20" height="20" viewBox="0 0 20 20"><path d="'+arrow+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'+
   '<span class=outBody><span><strong>'+badge+'</strong> <b>'+direction(x.d)+' · '+(x.leverage||50)+'×</b></span><small>'+when+' · '+note+'</small></span>'+
@@ -248,4 +248,9 @@ function historyScore(s){
  (total===s.trades.length?'<span class=bad>'+losses+(losses===1?' loss':' losses')+'</span>':'')+
  (total?'<span>'+fmt(100*wins/total,1)+'% win rate</span>':'')+
  '<span class=outTotal>Closed net <b class="'+sign(net)+'">'+resultAmount(net)+' USDT</b></span>'
+}
+
+// ZEC-USDT perpetual. Dollar estimates assume USDT parity and never affect fills.
+function usdSize(qty,price){
+ return Number.isFinite(qty)&&Number.isFinite(price)&&price>0?'$'+fmt(qty*price,2):'—'
 }
