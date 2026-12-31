@@ -1,3 +1,4 @@
+import {sizingLab,sizeTick} from './sizing.mjs'
 import {createLab,tickLab} from './filters.mjs'
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
@@ -345,6 +346,16 @@ export function step(state,history,packet,t){
  }catch(err){
   if(brain.filters)brain.filters.errors++
   event(out,'R36',t,'r36-error',{message:String(err.message).slice(0,140)})
+ }
+ try{
+  const sizes=brain.sizing??=sizingLab(presets,t)
+  const reason=primary.paused?'Paused':pullbackRule(state.trends,a).reason||
+   (a&&gates[brain.policy]?gate(brain.policy,x,history.P,q.last):null)
+  sizeTick(sizes,presets,packet,t,a&&{d:a.d,pace:a.pace,atr:state.trends[2].atr},reason,
+   row=>event(out,'R37',t,'sizing',row))
+ }catch(err){
+  if(brain.sizing)brain.sizing.errors++
+  event(out,'R37',t,'sizing-error',{message:String(err.message).slice(0,140)})
  }
  const capture=brain.capture??=initCapture()
  try{

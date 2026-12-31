@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator','Move capture','Entry lab']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator','Move capture','Entry lab','Sizing']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -162,6 +162,24 @@
    title('Completed studies · prior evidence at entry')+tbl('Start|Setup|Environment|First min adverse|Exit|Net R|Prior cases|Forward mean R',v.recent.map(r=>[dt(r.t),r.tag,r.env,pc(r.early),r.why,num(r.R),r.memory.n,num(r.memory.forward)]))+
    '<p>First 30 comparable completed cases form the reference. Later cases are tracked separately. No automatic promotion.</p>'
  }
+ function sizingView(v){
+  if(!v)return title('Position sizing · waiting for shared server')
+  const equity=r=>r.cash+(r.p?.live||0),fresh=Date.now()-v.checked<18000
+  const ok=r=>r.dd<.25&&!r.excluded&&!r.skips&&!r.p?.gap
+  const label=r=>fmt(r.bp/100,2)+'% '+(r.adaptive?'adaptive':'fixed')
+  const list=mode=>v.rows.filter(r=>r.mode===mode).sort((a,b)=>Number(ok(b))-Number(ok(a))||equity(b)-equity(a))
+  const leaders=['Core','Fast','Max'].map(m=>{
+   const a=list(m).find(r=>ok(r)&&r.n&&equity(r)>2000)
+   return [m,fresh&&a?label(a):'No qualifying gain']
+  })
+  return title('Position sizing · forward paper study')+
+    cards([['Since',dt(v.started)],['Simulations',v.rows.length],['Last tick',v.checked?dt(v.checked):'Starting'],['Errors',v.errors]])+
+    '<p>'+esc(fresh?v.wait:'Delayed · last snapshot')+' · $2,000 starts · 50× isolated · ZEC perpetual only. Both filters, full 3R and no timer.</p>'+
+    title('Highest observed equity under 25% drawdown')+cards(leaders)+
+    '<p>Early results include open P&L. Rankings require a close, no missed sizing or data gaps, and peak equity decline below 25%. This screen does not halt trading or change the primary bot.</p>'+
+    ['Core','Fast','Max'].map(m=>title(m)+tbl('Base margin|Equity $|Net $|Peak decline|Closed|Win rate|Liquidations|Worst run|Half size|Position|Status',list(m).map(r=>[label(r),num(equity(r)),num(equity(r)-2000),pc(r.dd),r.n,r.n?pc(r.wins/r.n):'—',r.liq,r.worst,r.half,r.p?(r.p.d>0?'Long':'Short')+' $'+num(r.p.margin):'Flat',r.p?.gap||r.excluded?'Data gap':r.skips?'Size skipped':r.dd>=.25?'Over limit':!r.n?'Collecting':'Under limit']))).join('')+
+    '<p>Base margin is a percentage of current closed balance. Adaptive halves the next allocation after two losses or a 10% closed drawdown. Isolated liquidation uses the current mark, tier snapshot, entry fee and sampled funding. A forced close costs the full isolated margin in this stress test. Drawdown tracks estimated exit equity on observed quotes.</p>'
+ }
  function filtersView(v){
   if(!v)return title('Entry lab · waiting for shared server')
   const rows=Object.values(v.rows),fresh=Date.now()-v.checked<18000
@@ -181,7 +199,8 @@
   if(!s||s.pending)return
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
-  if(index===18)h=filtersView(s.filters)
+  if(index===19)h=sizingView(s.sizing)
+  else if(index===18)h='<button id="openSizing">Position sizing ↗</button>'+filtersView(s.filters)
   else if(index===17)h='<button id="openLab36">Entry lab · 36 forward accounts ↗</button>'+captureView(s.capture)
   else if(index===16)h=weekly3R()
   else if(index>=9)h=draw32(s,index)
@@ -252,6 +271,8 @@
  b.onclick=()=>{index=i;[...nav.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));$('brainBody').innerHTML='';draw()};nav.append(b)})
  document.addEventListener('click',e=>{if(e.target.closest('a[href="#capture"]')){nav.children[17].click();$('brain').scrollIntoView()}})
  $('brainBody').addEventListener('click',e=>{if(e.target.id==='openLab36'){nav.children[18].click();location.hash='filters'}})
+ $('brainBody').addEventListener('click',e=>{if(e.target.id==='openSizing'){nav.children[19].click();location.hash='sizing'}})
+ if(location.hash==='#sizing'){nav.children[19].click();$('brain').scrollIntoView()}
  if(location.hash==='#filters'){nav.children[18].click();$('brain').scrollIntoView()}
  if(location.hash==='#capture'){nav.children[17].click();document.getElementById('brain').scrollIntoView()}
  if(location.hash==='#calculator3R'){nav.children[16].click();document.getElementById('brain').scrollIntoView()}
