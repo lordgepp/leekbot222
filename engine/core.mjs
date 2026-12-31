@@ -1,13 +1,13 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
-import {trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.3.2'
-export const presets=[{name:'Core',fixedMargin:100,losses:3},{name:'Fast',marginPct:3.5,losses:3},{name:'Max',marginPct:5,losses:3}]
+import {entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
+export const version='pace-2.4.0'
+export const presets=[{name:'Core',fixedMargin:100},{name:'Fast',marginPct:3.5},{name:'Max',marginPct:5}]
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
  if(!preset)return false
  for(const a of Object.values(state.accounts))a.limits={...preset}
- for(const study of [state.study,state.trial])if(study){
+ for(const study of [state.study,state.trial,state.entryStudy])if(study){
   study.cut=t;study.challenger=null
  }
  return true
@@ -89,7 +89,10 @@ export function step(state,history,packet,t){
  }
  state.checked=t
  state.trends=confirmed(packet,t)
- const slotEnd=(Math.floor(t/180000)+1)*180000
+ if(!state.entryStudy){
+  state.entryStudy={current:'N',started:t,cut:t-1,round:1}
+  event(out,'N',t,'trial',{version,accounts:entryIds})
+ }
  const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
  let a=null
  try{a=liveSignal(packet,t)}catch{}
@@ -122,6 +125,7 @@ export function step(state,history,packet,t){
   const s=state.accounts[k],p=s.position,threshold=k==='A'?.8:k==='C'?1.2:1
   const old=p?.fills.length
   markPosition(p,q,packet,t,out,k)
+  if(p?.holdTrend)p.trendExit=state.trends[2].d===-p.d
   execute(s,q,t,null)
   if(p){
    if(p.fills.length!==old)event(out,k,t,'fill',{id:p.id,...p.fills.at(-1)})
@@ -134,16 +138,16 @@ export function step(state,history,packet,t){
    continue
   }
   if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
-  if(s.lastDecision>=slotEnd){s.reason='Entry used for this 3m candle';continue}
-  let why=primary.paused?'Emergency pause':s.lossCount>=3?'Three losses today · resumes at 00:00 UTC':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
+  if(history[k].at(-1)?.fills?.at(-1)?.quote?.ts>=q.ts){s.reason='Waiting for a new quote after exit';continue}
+  let why=primary.paused?'Emergency pause':a.pace<threshold?'Below '+threshold+'× pace':!a.d?'No direction':
    state.trends.some(z=>z.d!==a.d)?'Need matching closed trends · '+state.trends.filter(z=>z.d!==a.d).map(z=>z.minutes+'m '+(z.d==null?'missing':z.d===0?'mixed':z.d>0?'up':'down')).join(', '):
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
   if(why){miss(out,k,s,t,why,a.pace);continue}
-  const decision=trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
+  const decision=entryIds.includes(k)?entryFilter(k,a,packet,t,history[k]):trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
-  const signal={...a,slotEnd,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Five closed trends':true,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
+  const signal={...a,slotEnd:q.ts,arm:k,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Five closed trends':true,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
   const v=vector(signal,market)
@@ -152,6 +156,8 @@ export function step(state,history,packet,t){
   event(out,k,t,'open',structuredClone(s.position))
  }
  if(closed){
+  const comparison=rollback(state.entryStudy,history,t)||walk(state.entryStudy,history,t,entryIds)
+  if(comparison){state.entryStudy.latest=comparison;event(out,'N',t,'review',comparison)}
   const trialReview=rollback(state.trial,history,t)||walk(state.trial,history,t,trialIds)
   if(trialReview){state.trial.latest=trialReview;event(out,'G',t,'review',trialReview)}
   const review=rollback(state.study,history,t)||walk(state.study,history,t)

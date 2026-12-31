@@ -35,7 +35,7 @@ function showModes(s){
  const l=s.limits
  if(!(l?.fixedMargin||l?.marginPct)||!s.presets)return
  if(shownMode!==l.name){chosenMode=shownMode=l.name}
- $('limitNote').textContent=l.name+' · '+(l.fixedMargin?l.fixedMargin+' USDT fixed':l.marginPct+'%')+' margin · '+(s.lossCount||0)+'/3 losses today. Resets at 00:00 UTC.'
+ $('limitNote').textContent=l.name+' · '+(l.fixedMargin?l.fixedMargin+' USDT fixed':l.marginPct+'%')+' margin · '+(s.lossCount||0)+' losses today · No daily cap · −100% initial stop · Stop-only simulation'
  const key=[s.balance,l.name,!!ownerToken,chosenMode].join('-')
  if($('modeOptions').dataset.key===key)return
  $('modeOptions').dataset.key=key
@@ -96,6 +96,17 @@ function renderLab(){
  const p=rows[accountIndex],box=$('labView')
  const money=n=>'<span class="'+sign(n)+'">'+fmt(n)+'</span>'
  const select='<select aria-label="Research account" id="acct">'+rows.map((r,i)=>'<option '+(i===accountIndex?'selected':'')+'>'+r.id+' · '+r.name+'</option>').join('')+'</select>'
+ if(tabIndex===5){
+  const group=rows.filter(r=>'NOQRSTU'.includes(r.id)),base=group.find(r=>r.id==='N'),lab=state.entryStudy
+  if(!lab||!base){box.textContent='Waiting for the comparison accounts';return}
+  const rule={N:'Current primary rules with fresh capital',O:'Touch and reclaim the prior 3m EMA8 within half an ATR',Q:'Sweep the prior ten 3m bars and close back inside the level',R:'Block a losing zone ±0.3% for two hours unless a fresh 10-bar breakout confirms',S:'Hold the entire position until an opposite closed 15m trend or initial stop',T:'Isolated estimate · 0.4% maintenance + 0.05% close fee',U:'Prior simulator · 0.95% adverse mark move'}
+  box.innerHTML='<h4>Matched forward test · '+dt(lab.started)+'</h4><p>2,000 USDT each · closed trades only · N mirrors LeekBot. N through S ignore liquidation to test the −100% stop. T and U can liquidate first.</p>'+
+   '<table><thead><tr><th>Strategy</th><th>Open</th><th>Closed</th><th>Win %</th><th>Net</th><th>vs N</th><th>Drawdown</th><th>Gaps</th></tr></thead><tbody>'+
+   group.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',r.n,r.n?fmt(r.win*100,1):'—',r.n?money(r.net):'—',r!==base&&r.n&&base.n?money(r.net-base.net):'—',r.n?fmt(r.dd*100,1)+'%':'—',r.gaps].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+   '<p>'+(lab.challenger?'Validating '+lab.challenger+' on 30 future closes per account':'Training · 60 clean closes per account')+' · research only</p>'+
+   group.map(r=>'<p><b>'+r.id+'</b> · '+rule[r.id]+(r.lastFilter?'<br>Last block · '+dt(r.lastFilter.t)+' · '+r.lastFilter.reason:'')+'</p>').join('')
+  return
+ }
  if(tabIndex===4){
   const control=rows.find(x=>x.id==='G')
   if(!control||!state.trial){box.textContent='Waiting for the research worker';return}
@@ -116,7 +127,7 @@ function renderLab(){
  }
  if(tabIndex===0){
   const cols=['Account','Open','Losses today','Trades','Wins %','Net','PF','EV','Max DD','Avg win','Avg loss','Loss run','Long','Short','Fees','Funding','Net / SD','Gaps']
-  box.innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',(r.lossCount||0)+'/3',r.n,r.n?fmt(r.win*100,1):'—',money(r.net),fmt(r.pf),fmt(r.mean),fmt(100*r.dd,1)+'%',fmt(r.avgWin),fmt(r.avgLoss),r.maxStreak,money(r.bySide.Long),money(r.bySide.Short),fmt(r.fees),fmt(r.funding),fmt(r.riskAdjusted),r.gaps].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>Scroll sideways for all metrics. Closed USDT results · PF = profit factor · EV = mean net per trade · DD = closed equity drawdown · Net / SD = mean divided by sample deviation. F requires 20% pace growth over 30–60s and 1.0× pace.</small>'
+  box.innerHTML='<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',(r.lossCount||0),r.n,r.n?fmt(r.win*100,1):'—',money(r.net),fmt(r.pf),fmt(r.mean),fmt(100*r.dd,1)+'%',fmt(r.avgWin),fmt(r.avgLoss),r.maxStreak,money(r.bySide.Long),money(r.bySide.Short),fmt(r.fees),fmt(r.funding),fmt(r.riskAdjusted),r.gaps].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table><small>Scroll sideways for all metrics. Closed USDT results · PF = profit factor · EV = mean net per trade · DD = closed equity drawdown · Net / SD = mean divided by sample deviation. F requires 20% pace growth over 30–60s and 1.0× pace.</small>'
  }else if(tabIndex===1){
   const a=p.curve,low=Math.min(...a),high=Math.max(...a)
   const points=a.map((v,i)=>(6+688*i/Math.max(a.length-1,1))+','+(high===low?85:160-150*(v-low)/(high-low))).join(' ')

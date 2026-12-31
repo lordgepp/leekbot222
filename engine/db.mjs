@@ -27,9 +27,11 @@ export async function restore(rpc){
  const restored=state||fresh()
  const defaults=fresh()
  for(const k of ids)restored.accounts[k]??=defaults.accounts[k]
- if(!presets.some(x=>x.name===restored.accounts.P.limits?.name&&x.marginPct===restored.accounts.P.limits.marginPct&&x.fixedMargin===restored.accounts.P.limits.fixedMargin))configure(restored,'Core',Date.now())
+ const selected=presets.find(x=>x.name===restored.accounts.P.limits?.name)||presets[0]
+ for(const k of ids)restored.accounts[k].limits={...selected}
  for(const k of ids){
   const a=restored.accounts[k]
+  if(restored.version!==defaults.version)a.lastDecision=0
   a.lossCount=history[k].filter(x=>x.net<0&&Math.floor(x.exit/86400000)===a.day).length
  }
  restored.flow=[]

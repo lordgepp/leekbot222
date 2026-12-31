@@ -30,7 +30,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  function view(){
   const p=state.accounts.P
   return {...p,presets,checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
-    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,
+    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,
     research:ids.map(k=>({id:k,name:names[k],lossCount:state.accounts[k].lossCount||0,lastFilter:state.accounts[k].lastFilter,lastMemory:state.accounts[k].lastMemory,position:state.accounts[k].position?.d||0,reason:state.accounts[k].reason,balance:state.accounts[k].balance,...cache[k]}))}
  }
  async function persist(events){
@@ -99,7 +99,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    refresh()
    if(state.version!==version){
     await persist([{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from:state.version,to:version}}])
-    for(const lab of [state.study,state.trial])if(lab){lab.cut=Date.now();lab.challenger=null}
+    for(const lab of [state.study,state.trial,state.entryStudy])if(lab){lab.cut=Date.now();lab.challenger=null}
     state.version=version
    }
    const v=state.accounts.P.position

@@ -52,3 +52,35 @@ export function filter(k,a,info,last,primary,t){
  if(memory&&t<memory.until)reasons.push('Memory · '+memory.minutes+' min after '+memory.previousReason+' · '+(memory.reverse?'flip':'retry'))
  return {reason:reasons.join(' / '),memory,previousId:last?.id??null,...info}
 }
+
+// Independent paper accounts that start together. N mirrors primary with fresh capital.
+export const entryTests={N:'Matched baseline',O:'Pullback',Q:'Sweep + reclaim',R:'Failed zone',S:'Trend hold',T:'Tier isolation',U:'Old liquidation'}
+export const entryIds=Object.keys(entryTests)
+export function entryFilter(k,a,packet,t,rows){
+ const d=a.d,price=d>0?packet.quote.ask:packet.quote.bid
+ const info={price,reason:''}
+ if(!['O','Q','R'].includes(k))return info
+ let closed
+ try{closed=candles(packet.sets[5],180000,Math.floor(t/180000)*180000,60)}
+ catch{return {...info,reason:'Pending 3m history'}}
+ const bar=closed.at(-1),prior=closed.slice(-11,-1),f=feature(closed.slice(0,-1))
+ const top=Math.max(...prior.map(x=>x.h)),bottom=Math.min(...prior.map(x=>x.l))
+ const edge=d>0?bar.l:bar.h
+ if(k==='O'){
+  // Touch the prior fast average, close back on trend and avoid chasing a late move.
+  info.ema=f.fast;info.atr=f.atr
+  if((edge-f.fast)*d>0||(bar.c-f.fast)*d<=0||(price-f.fast)*d<0||(price-f.fast)*d>f.atr*.5)info.reason='Need EMA8 pullback and reclaim within 0.5 ATR'
+ }
+ if(k==='Q'){
+  info.level=d>0?bottom:top
+  if((edge-info.level)*d>=0||(bar.c-info.level)*d<=0||(price-info.level)*d<=0)info.reason='Need 3m sweep and reclaim of previous 10 bars'
+ }
+ if(k==='R'){
+  const hit=rows.findLast(r=>r.exit<=t&&t-r.exit<=7200000&&r.net<0&&r.d===d&&Math.abs(price/r.e-1)<=.003)
+  if(hit){
+   info.previousId=hit.id;info.level=d>0?top:bottom
+   if(bar.t<hit.exit||(bar.c-info.level)*d<=0||(price-info.level)*d<=0)info.reason='Lost within 0.3% in last 2h · need fresh 10-bar break'
+  }
+ }
+ return info
+}

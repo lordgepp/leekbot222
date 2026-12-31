@@ -55,7 +55,7 @@ await other('release',{rev})
 const again=await restore(rpc)
 assert.equal(again.history.P[0].id,uid)
 step(state,history,input(t+3000,100,200),t+3000)
-assert(!state.accounts.P.position)
+assert(state.accounts.P.position)
 assert(control(state,'limits',{risk:10,daily:30,streak:3},t).rejected)
 assert(!quoteOK(input(t,100).quote,t+19000))
 assert(!await isOwner('Bearer bad',{OWNER_EMAIL:'a'},async()=>Response.json({email:'b',id:'b',email_confirmed_at:'yes'})))
@@ -166,12 +166,12 @@ for(const [name,pct] of [['Core',null],['Fast',3.5],['Max',5]]){
 const stopped=fresh(),book=emptyHistory()
 Object.assign(stopped.accounts.P,{lossCount:2,day:Math.floor(t/86400000),streak:0})
 step(stopped,book,input(t,100),t)
-step(stopped,book,input(t+1000,99),t+1000)
+step(stopped,book,input(t+1000,98),t+1000)
 assert.equal(stopped.accounts.P.lossCount,3)
 stopped.accounts.P.lastDecision=0
 control(stopped,'limits',{mode:'Fast'},t+1100)
 step(stopped,book,input(t+2000,100,140),t+2000)
-assert(!stopped.accounts.P.position&&stopped.accounts.P.reason.includes('Three losses'))
+assert(stopped.accounts.P.position)
 const later=input(t+86400000,100)
 step(stopped,book,later,t+86400000)
 assert.equal(stopped.accounts.P.lossCount,0)
@@ -198,7 +198,7 @@ for(const d of [-1,1]){
  const p=model.accounts.P.position
  assert.equal(p.netStop,1)
  assert(Math.abs(p.plannedLoss/p.margin-1)<1e-8)
- assert((p.liq-p.stop)*d>0)
+ assert.equal(p.liq,null)
  const profit=structuredClone(model),wins=emptyHistory(),trade=profit.accounts.P.position
  const tick=(dt,px)=>{
   const snap=input(t+dt,100)
@@ -228,12 +228,24 @@ for(const d of [-1,1]){
 const loop=fresh(),journal=emptyHistory()
 step(loop,journal,input(t,100),t)
 step(loop,journal,input(t+1000,99),t+1000)
-assert.equal(journal.P[0].why,'Liquidation estimate')
-step(loop,journal,input(t+2000,100,180),t+2000)
+assert.equal(journal.U[0].why,'Liquidation estimate')
+assert(!journal.P.length&&!journal.T.length)
+assert(loop.accounts.T.position.liq<100*.986)
+assert.equal(loop.accounts.T.position.mmr,.004)
+const loss=input(t+1500,98.4)
+step(loop,journal,loss,t+1500)
+assert.equal(journal.T[0].why,'Liquidation estimate')
+assert(!journal.P.length)
+step(loop,journal,input(t+1600,98),t+1600)
+assert.equal(journal.P[0].why,'Stop')
+const dup=input(t+1600,100,180)
+step(loop,journal,dup,t+1600)
 assert(!loop.accounts.P.position)
+step(loop,journal,input(t+2000,100,180),t+2000)
+assert(loop.accounts.P.position)
 step(loop,journal,input(t+91000,100,180),t+91000)
 assert(loop.accounts.P.position)
-console.log('5/5 closed gate, Core net stops, prior liquidation and 3m re-entry passed')
+console.log('5/5 closed gate, Core net stops, tier boundaries, no duplicate and same-bar re-entry passed')
 for(const balance of [99,101,1997.80,4000]){
  const old=fresh()
  old.accounts.P.balance=balance
@@ -248,3 +260,43 @@ for(const balance of [99,101,1997.80,4000]){
  assert(account.position.margin<=100&&account.position.margin>99.91)
 }
 console.log('Core fixed margin, migration and insufficient funds passed')
+const {entryFilter}=await import('./experiments.mjs')
+for(const name of ['Core','Fast','Max']){
+ const model=fresh(),ledger=emptyHistory()
+ control(model,'limits',{mode:name},t-1)
+ for(let i=0;i<5;i++){
+  const now=t+i*2000
+  step(model,ledger,input(now,100,200),now)
+  const p=model.accounts.P.position
+  assert.equal(p.netStop,1)
+  assert.equal(p.model,'stop-only')
+  assert.equal(p.e,model.accounts.N.position.e)
+  assert.equal(p.plannedLoss.toFixed(6),p.margin.toFixed(6))
+  const snap=input(now+500,100,200)
+  snap.quote.bid=p.stop-.000001
+  step(model,ledger,snap,now+500)
+  assert(Math.abs(ledger.P[i].net/p.margin+1)<.0001)
+ }
+ assert.equal(model.accounts.P.lossCount,5)
+ control(model,'pause',{},t+11000)
+ step(model,ledger,input(t+12000,100,200),t+12000)
+ assert(!model.accounts.P.position)
+}
+const packet=input(t,100),bars3=packet.sets[5],z=bars3.at(-1)
+const checkArm=(k,rows=[])=>entryFilter(k,{d:1},packet,t,rows).reason
+assert(checkArm('O')&&checkArm('Q'))
+assert(checkArm('R',[{exit:t-1000,net:-50,e:100,d:1}]))
+assert(!checkArm('R',[{exit:t-7300000,net:-50,e:100,d:1}]))
+z[3]=94
+assert(!checkArm('Q'))
+packet.quote.ask=95.54
+assert(!checkArm('O'))
+const hold=fresh(),hbook=emptyHistory()
+step(hold,hbook,input(t,100),t)
+step(hold,hbook,input(t+1000,103,150),t+1000)
+assert(hold.accounts.N.position.first&&!hold.accounts.S.position.first)
+const reverse=input(t+2000,103,150)
+for(const [i,r] of reverse.sets[3].entries())for(let j=1;j<=4;j++)r[j]+=12-i*.2
+step(hold,hbook,reverse,t+2000)
+assert.equal(hbook.S[0].why,'15m reversal')
+console.log('All modes past 3 losses, stop math, entry filters, pause, trend hold passed')
