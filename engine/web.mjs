@@ -10,6 +10,7 @@ function splice(a,b,insert=''){
  if(i<0||j<0)throw Error('Missing anchor '+a)
  html=html.slice(0,i)+insert+html.slice(j)
 }
+splice("function showPositions(", "function netNow(")
 splice('const paperRequest=','const $=id', 'const api='+JSON.stringify(API_ORIGIN)+',authBase='+JSON.stringify(SUPABASE_URL)+',publicKey='+JSON.stringify(SUPABASE_PUBLISHABLE_KEY)+'\n')
 splice('function quote(){','let depth=null','function quote(){return state?.quote}\n')
 splice(" $('notice').textContent=formatted".replace('formatted','failed?'),"\n}",` $('notice').textContent=failed?'Shared account unreachable · retrying':!state?'Connecting to the server…':state.error|| (p?'Tracking '+direction(p.d)+' · '+p.setup+(p.gap?' · data gap':''):state.paused?'Paused':state.reason||'Scanning')
@@ -122,12 +123,10 @@ html=html.replace("window.currentProbe=snapshot","").replace("function snapshot(
 function snapshot(){`).replace("state=s;failed=false;if(s.market", "state=s;s.signal=window.lastBar?.();failed=false;if(s.market").replace("Entry checklist</h2>","Closed context</h2>")
 // Shared account presentation
 html=html
- .replace('<div id=posRows>', '<div id=cashView></div><small id=cashNote></small><div id=posRows>')
- .replace('<div id=summaryLine>', '<div id=partialFill hidden></div><div id=summaryLine>')
- .replace('id=trades class=active>Closed','id=trades class=active>Fills &amp; closes')
- .replace('Closed P&amp;L</small><b id=net','Realized P&amp;L</small><b id=net')
- .replace("cell('Net P&L'", "cell('Whole trade · est.'")
- .replace("money('pnl',netNow(p,q,t))","if(state)cashView(state,netNow(p,q,t))")
+ .replace('id=trades class=active>Closed','id=trades class=active>Closed trades')
+ .replace('Closed P&amp;L</small><b id=net','Closed trades · net</small><b id=net')
+ .replace('Open P&amp;L est.</small><b id=pnl','Active trade · net est.</small><b id=pnl')
+ .replace("money('pnl',netNow(p,q,t))","if(state)cashView(state,failed||state.error||!Number.isFinite(q?.last)?null:netNow(p,q,t))")
  .replace(" $('balance').textContent=fmt(s.balance);money('net',s.balance-(s.startingBalance??2000))","")
  .replace("item('Balance > 0',s?fmt(s.balance)", "item('Balance > 0',s?fmt(cashBalance(s))")
  .replace("line('Original stop',fmt(x.initialStop))","(x.fills||[]).map(f=>line(f.why+' · '+dt(f.t),usdSize(f.qty,f.fill)+' at '+fmt(f.fill))).join('')+line('Original stop',fmt(x.initialStop))")
@@ -145,7 +144,12 @@ html=html
  .replace("if(!p||!q||Math.abs(t-q.ts)>=18000","if(!p||!q||Math.abs(t-q.mt)>=18000||Math.abs(t-q.ts)>=18000")
 splice(" const wins=s.trades.filter", " $('pause').disabled", " $('summaryLine').innerHTML=historyScore(s)\n")
 splice("'<details><summary>'+dt(x.exit)", "+line('Opened',dt(x.opened))", "'<details><summary>'+historyCard(x)+'</summary>'")
-html=html.replace('<div id=partialFill hidden></div><div id=summaryLine></div>', '<div id=summaryLine></div><div id=partialFill hidden></div>')
+splice('<section id=positionsPanel>', '<section id=book>', `<section id=positionsPanel aria-label="Open positions">
+<div id=posRows></div><div id=partialFill hidden></div>
+<details id=accountMath><summary><span>Bot account</span><span id=cashView></span></summary>
+<div id=mathRows></div><small id=cashNote></small></details></section>
+`)
+html=html.replace(" $('summaryLine').innerHTML=historyScore(s)", " $('summaryLine').innerHTML=historyScore(s);$('summaryLine').hidden=view!=='trades'")
 if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
 new Function(html.split('<script>')[1].split('</script>')[0])
 fs.writeFileSync('public/index.html',html)

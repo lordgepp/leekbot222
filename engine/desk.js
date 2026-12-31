@@ -208,20 +208,26 @@ function quoteClock(){
 }
 function cashView(s,net){
  const p=s.position,cash=cashBalance(s),remaining=p?(net==null?null:net-cashDelta(p)):0
- const cell=(title,n,cls='')=>'<div><small>'+title+'</small><b class="'+cls+'">'+fmt(n)+'</b></div>'
- $('cashView').innerHTML=cell('Balance · USDT',cash)+cell('Realized P&L',cash-s.startingBalance,sign(cash-s.startingBalance))+cell('Open only · est.',remaining,sign(remaining))+cell('Equity · est.',remaining==null?null:cash+remaining,'equity')
- $('cashNote').textContent=(remaining==null?'Quote delayed · live estimates paused. ':'')+'Balance includes partial exits, fees paid and funding.'+(p?.gap?' Earlier feed gap recorded.':'')
+ const closed=s.balance-s.startingBalance
+ const eq=remaining==null?null:cash+remaining
+ $('cashView').innerHTML='<span>Cash <b>$'+fmt(cash)+'</b></span><span>Est. equity <b class=equity>'+(eq==null?'—':'$'+fmt(eq))+'</b></span>'
+ const amount=v=>v==null?'—':resultAmount(v)+' USDT'
+ $('mathRows').innerHTML=line('Total paper capital',fmt(s.startingBalance)+' USDT')+line('Closed trades · net',amount(closed))+
+ (p?line('Open trade · booked fills, fees & funding',amount(cashDelta(p))):'')+
+ line('Account realized P&L',amount(cash-s.startingBalance))+
+ (p?line('Remaining P&L at estimated exit',amount(remaining)):'')
+ $('cashNote').textContent='Cash includes deposits and realized P&L. Equity adds the remaining estimated P&L. '+(p?'The open trade total already includes its booked amounts and estimated exit costs. ':'')+(p?.gap?'Earlier feed gap recorded.':'')
  $('balance').textContent=fmt(cash)
- money('net',cash-s.startingBalance)
- money('pnl',remaining)
+ money('net',closed)
+ money('pnl',p?net:0)
  const f=p?.fills?.find(x=>x.why==='Target')
  const el=$('partialFill')
- el.hidden=!f||view!=='trades'
+ el.hidden=!f
  if(!el.hidden){
   const key=[p.id,f.t,p.left,p.funding,p.fees,p.gap].join('|')
   if(el.dataset.fill!==key){
    el.dataset.fill=key
-   el.innerHTML='<details><summary>'+historyCard(p,f)+'</summary>'+
+   el.innerHTML='<details><summary>✓ First target filled · '+fmt(100*f.qty/p.size,0)+'% closed · '+resultAmount(cashDelta(p))+' USDT booked</summary>'+
     line('First target filled',usdSize(f.qty,f.fill)+' at '+fmt(f.fill))+
     line('Gross profit',resultAmount(p.gross)+' USDT')+line('Fees paid','−'+fmt(p.fees,4))+
     line('Funding',resultAmount(p.funding))+line('Remaining target',fmt(p.runner))+
@@ -260,4 +266,28 @@ function historyScore(s){
 // ZEC-USDT perpetual. Dollar estimates assume USDT parity and never affect fills.
 function usdSize(qty,price){
  return Number.isFinite(qty)&&Number.isFinite(price)&&price>0?'$'+fmt(qty*price,2):'—'
+}
+function showPositions(p,m,q,t){
+ const cards=[]
+ for(const [name,v] of [['LeekBot',p],['Manual',m&&{...m,left:m.size,gross:0,fees:m.fee}]]){
+  if(!v)continue
+  const n=failed||state?.error||!Number.isFinite(q?.last)?null:netNow(v,q,t)
+  const known=Number.isFinite(n),tone=!known?'wait':n>0?'up':n<0?'down':'even'
+  const label=!known?'Quote delayed':n>0?'↗ In profit':n<0?'↘ In loss':'Break-even'
+  const target=v.first?v.runner:v.tp
+  const pct=px=>Math.max(0,Math.min(100,100*(px-v.stop)/(target-v.stop)))
+  const here=known?pct(q.last):0,entry=pct(v.e)
+  const field=(title,value)=>'<div><small>'+title+'</small><b>'+value+'</b></div>'
+  const track=known&&Number.isFinite(entry)&&Number.isFinite(here)?'<div class=tradeTrack aria-hidden=true><i style="left:'+Math.min(here,entry)+'%;width:'+Math.abs(here-entry)+'%"></i><u style="left:'+entry+'%"></u><b style="left:'+here+'%"></b></div>':''
+  cards.push('<article class="liveTrade '+tone+'">'+
+   '<div class="row tradeTag"><strong>● OPEN POSITION</strong><span>'+name+' · '+dt(v.opened)+'</span></div>'+
+   '<div class=heroLine><div><div class=contract>ZEC / USDT <span>'+direction(v.d)+' '+(v.lev||50)+'×</span></div>'+
+   '<div class=tradeVerdict>'+label+'</div></div>'+
+   '<div class=heroMoney><small>Net P&amp;L if closed now · est.</small><strong>'+(known?resultAmount(n)+' <em>USDT</em>':'—')+'</strong>'+
+   '<span>'+(known&&v.margin>0?resultAmount(100*n/v.margin)+'% on initial margin':'Live estimate paused')+'</span></div></div>'+
+   '<div class=liveMetrics>'+field('Entry',fmt(v.e))+field('Last price',known?fmt(q.last):'—')+field('Size · USD est.',known?usdSize(v.left,q.last):'—')+field('Initial margin',usdSize(v.margin,1))+'</div>'+
+   track+'<div class="row tradeEnds"><span>Stop <b>'+fmt(v.stop)+'</b></span><small>'+(v.first?'Runner active':v.d===1?'Long ↑':'Short ↓')+'</small><span>'+(v.first?'Runner':'Target')+' <b>'+fmt(target)+'</b></span></div></article>')
+ }
+ const markup=cards.join('')||'<div class=flatTrade><strong>'+(state?'No open positions':'Loading positions…')+'</strong><span>'+(state?(state.paused?'Bot paused':failed||state.error?'Feed delayed':'Watching ZEC / USDT'):'')+'</span></div>'
+ if($('posRows').innerHTML!==markup)$('posRows').innerHTML=markup
 }

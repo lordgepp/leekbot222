@@ -121,3 +121,53 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 .rail .checkItem{padding:5px 0;border-color:#ffffff10}
 .rail #blockers summary{font-size:11px;padding:4px 0}
 @media(max-width:400px){.rail #botConfig{padding:9px}#modeOptions button{padding:8px 5px}.configTitle>div{font-size:15px}}
+#positionsPanel{padding:0;border:none;background:transparent;container-type:inline-size}
+.liveTrade,.flatTrade{--ink:#c5acff;--rgb:177,133,255;background:radial-gradient(ellipse at 96% 0%,rgba(var(--rgb),.16),transparent 66%),linear-gradient(115deg,#191529,#100f1e);border:1px solid rgba(var(--rgb),.5);box-shadow:inset 4px 0 var(--ink);border-radius:15px;padding:16px 20px;margin-bottom:7px}
+.liveTrade.up{--ink:#58f3c5;--rgb:45,238,180}
+.liveTrade.down{--ink:#ff7897;--rgb:255,68,119}
+.liveTrade.wait{--ink:#ffd17c;--rgb:255,180,65}
+.flatTrade,.heroLine,.liveMetrics,.tradeEnds,.tradeTag{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tradeTag,.flatTrade span,.heroMoney small,.liveMetrics small,.tradeEnds small{font:500 12px system-ui;color:#c6bfd9}
+.tradeTag strong{letter-spacing:1.4px;color:var(--ink);font:800 12px monospace;letter-spacing:1.4px}
+.heroLine{margin:11px 0 15px}
+.contract{font-weight:800;font-size:clamp(18px,3.5cqw,28px);letter-spacing:-.6px}
+.contract span,.tradeVerdict{font:750 13px monospace;letter-spacing:.15px;text-transform:uppercase}
+.contract span{color:#d2baff;display:inline-block;background:#b288ff1c;padding:5px 8px;border-radius:6px;vertical-align:middle}
+.tradeVerdict{display:inline-block;font-size:14px;margin-top:8px;border-radius:7px;color:var(--ink);background:rgba(var(--rgb),.12);padding:5px 10px}
+.heroMoney{text-align:right;color:var(--ink);font:700 15px monospace}
+.heroMoney strong{display:block;font:800 clamp(30px,6cqw,52px)/1.12 monospace;letter-spacing:-.06em;margin:4px 0;text-shadow:0 0 25px rgba(var(--rgb),.22)}
+.heroMoney em{font:700 13px monospace;letter-spacing:.04em}
+.liveMetrics{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #ffffff20;padding-top:11px}
+.liveMetrics b{display:block;margin-top:3px;font:700 clamp(14px,2.2cqw,18px) monospace}
+.liveMetrics>div:last-child{text-align:right}
+.tradeTrack{margin:21px 5px 11px;height:5px;background:linear-gradient(90deg,#fa527a66,#827a9b66,#4bfac766);position:relative;border-radius:8px}
+.tradeTrack>*{position:absolute;display:block;background:var(--ink)}
+.tradeTrack i{height:100%}
+.tradeTrack u{height:15px;top:-5px;width:2px;background:white}
+.tradeTrack b{width:13px;height:13px;border:2px solid #150f27;top:-4px;transform:translateX(-50%);border-radius:50%;box-shadow:0 0 12px var(--ink)}
+.tradeEnds{font:600 12px monospace;color:#c1bcd1}
+.tradeEnds span:first-child b{color:#ff92ab}.tradeEnds span:last-child b{color:#63edcd}
+#accountMath,#partialFill details{background:#19162a;padding:10px 15px;border-radius:10px;border:1px solid #37314d;font-size:13px}
+#accountMath summary,#partialFill summary{cursor:pointer;color:#ceafff;font-weight:700}
+#partialFill details{margin-bottom:6px}#partialFill summary{color:#5ce3c7}
+#accountMath #cashView{display:inline-flex;flex-wrap:wrap;gap:5px 18px;margin:0 0 0 14px;color:#c7bedc;font-size:12px}
+#accountMath #cashView b{display:inline;font:700 14px monospace}
+#mathRows{margin:10px 0;font-size:12px}#mathRows .line span:last-child{white-space:nowrap}
+#book{margin-top:16px;background:#100e1c;border-color:#322c46}
+#book>.row>b{font-size:18px}
+#book #summaryLine[hidden]{display:none}
+#book .outcome{padding:8px 10px;background:#19162a;border:1px solid #322c44;border-radius:8px}
+#book summary:hover .outcome{background:#211d33}
+#book .outIcon{display:none}#book .outMoney b{font-size:16px}
+@container(max-width:540px){
+.liveTrade{padding:12px 13px}.heroLine{display:block;margin:12px 0}
+.contract{display:inline;font-size:17px}.contract span{font-size:11px;padding:4px}
+.tradeVerdict{float:right;font-size:11px;margin:0;padding:5px}
+.heroMoney{margin-top:12px;text-align:left;font-size:14px}
+.heroMoney strong{font-size:36px}.tradeTag,.tradeTag strong,.liveMetrics small,.tradeEnds{font-size:11px}
+.tradeTag strong{letter-spacing:.6px}
+.liveMetrics{grid-template-columns:1fr 1fr}.liveMetrics>div:nth-child(even){text-align:right}
+.tradeEnds small{display:none}
+#accountMath #cashView{display:flex;justify-content:space-between;margin:5px 0 0;gap:4px}
+#book .outMoney b{font-size:14px}
+}
