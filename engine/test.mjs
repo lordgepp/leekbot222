@@ -18,8 +18,9 @@ await assert.rejects(api('unauthorized','bad')('claim'))
 let {state,history,rev}=await restore(rpc)
 await assert.rejects(other('claim'))
 const start=900000*2000000,t=start+450000
-const input=(at,price,v=100)=>({quote:{ts:at,mt:at,bid:price,ask:price+.01,last:price,mark:price},
- sets:[1440,60,30,15,5,3].map(n=>Array.from({length:60},(_,i)=>[(Math.floor(at/(n*60000))-(60-i))*n*60000,90+i/10,90.1+i/10,89.9+i/10,90.05+i/10,200,0,0,'1'])),
+const recovery=(at,d=1)=>({at,anchors:{},slow:{ready:false},fast:{ready:true,d,buy:50+10*d,sell:50-10*d,delta:20*d,move:.01*d}})
+const input=(at,price,v=100)=>({micro:recovery(at),quote:{ts:at,mt:at,bid:price,ask:price+.01,last:price,mark:price},
+ sets:[1440,60,30,15,5,3].map(n=>Array.from({length:60},(_,i)=>[(Math.floor(at/(n*60000))-(60-i))*n*60000,90+i/10+(n===5&&i===59?.08:0),90.1+i/10,89.9+i/10,90.05+i/10,200,0,0,'1'])),
  live:{seen:at,t:start,o:99,c:price,l:98,h:110,v},
  tape:{t:start,buy:60,sell:40,tradeTime:at},nextFunding:t+100000,settlements:[]})
 let out=step(state,history,input(t-31000,100,62),t-31000)
@@ -155,7 +156,7 @@ for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
  for(const d of [-1,1]){
   const model=fresh(),ledger=emptyHistory(),q=input(t,100)
   if(d===-1){
-   q.tape.sell=120
+   q.tape.sell=120;q.micro=recovery(t,-1);q.sets[4].at(-1)[1]-=.08
    for(const rows of q.sets)for(const r of rows)for(let i=1;i<=4;i++)r[i]+=12-(r[0]-rows[0][0])/(rows[1][0]-rows[0][0])*.2
   }
   if(name!=='Core')assert(!control(model,'limits',{mode:name},t-1).rejected)
@@ -195,17 +196,17 @@ for(const i of [1,2,3,4,5]){
  const model=fresh(),ledger=emptyHistory(),q=input(t,100)
  q.sets[i].at(-1)[8]='0'
  step(model,ledger,q,t)
- assert(!model.accounts.P.position)
+ assert.equal(!!model.accounts.P.position,i===5)
  assert(model.trends.some(z=>z.d===null))
 }
 for(const d of [-1,1]){
  const model=fresh(),ledger=emptyHistory(),q=input(t,100)
  if(d<0){
-  q.tape.sell=120
+  q.tape.sell=120;q.micro=recovery(t,-1);q.sets[4].at(-1)[1]-=.08
   for(const rows of q.sets)for(const r of rows)for(let i=1;i<=4;i++)r[i]+=12-(r[0]-rows[0][0])/(rows[1][0]-rows[0][0])*.2
  }
  const mismatch=structuredClone(q)
- mismatch.tape.sell=d>0?120:40
+ mismatch.micro=recovery(t,-d);mismatch.tape.sell=d>0?120:40
  step(model,ledger,mismatch,t)
  assert(!model.accounts.P.position)
  step(model,ledger,q,t)
@@ -255,7 +256,7 @@ step(loop,journal,input(t+2000,100,180),t+2000)
 assert(loop.accounts.P.position)
 step(loop,journal,input(t+91000,100,180),t+91000)
 assert(loop.accounts.P.position)
-console.log('5/5 closed gate, Core net stops, tier boundaries, no duplicate and same-bar re-entry passed')
+console.log('Trend pullback gate, Core net stops, tier boundaries, no duplicate and same-bar re-entry passed')
 for(const balance of [99,101,1997.80,4000]){
  const old=fresh()
  old.accounts.P.balance=balance
@@ -371,9 +372,9 @@ for(const sign of [1,-1]){
  assert.equal(f.d,sign)
  assert.equal(f.legacy,0)
  const zz=Array.from({length:5},()=>({...f}))
- assert(!trendRule('P',zz,sign).reason&&trendRule('AH',zz,sign).reason)
+ assert(!trendRule('N',zz,sign).reason&&trendRule('AH',zz,sign).reason)
  zz[0].d=0
- assert(trendRule('P',zz,sign).reason&&!trendRule('AB',zz,sign).reason)
+ assert(trendRule('N',zz,sign).reason&&!trendRule('AB',zz,sign).reason)
  zz[1].d=0
  assert(trendRule('AB',zz,sign).reason&&!trendRule('AC',zz,sign).reason)
  zz[2].d=0
@@ -580,7 +581,7 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  const otherLab=fresh()
  step(otherLab,emptyHistory(),{...b,micro:reverse},now)
  assert.equal(otherLab.accounts.MR.position.d,-1)
- assert.equal(otherLab.accounts.P.position.d,1)
+ assert(!otherLab.accounts.P.position)
  assert.equal(otherLab.accounts.MJ.position.model,'tier1')
  assert.equal(otherLab.accounts.MX.position.model,'stop-only')
  console.log('3.1 print profile, VWAP, warmup, flow, reversal, paired exits, trigger expiry, leakage, isolation and primary parity passed')
@@ -734,4 +735,24 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
   assert(Math.abs(s.trades[0].net/p.plannedLoss-(side===1?3:-1))<1e-8)
  }
  console.log('Full 3R and 1R stop, long/short, all modes after fees, funding and slippage passed')
+}
+{
+ const setup=()=>{const q=input(t,100,180)
+ for(const rows of q.sets.slice(4))for(const [j,r] of rows.entries())for(let i=1;i<=4;i++)r[i]+=12-j*.2
+ q.tape.sell=1000
+ return q}
+ const model=fresh(),h=emptyHistory()
+ step(model,h,setup(),t)
+ assert.deepEqual(model.trends.map(z=>z.d),[-1,-1,1,1,1])
+ assert.equal(model.accounts.P.position.d,1)
+ assert.equal(model.accounts.P.position.signal.pace,1.8)
+ assert(!model.accounts.N.position)
+ for(const mutate of [q=>q.micro.at-=4000,q=>q.micro.fast.move=-1,q=>q.micro.fast.ready=false,q=>q.live.v=99,q=>q.sets[2]=[],q=>q.sets[1]=[],q=>q.micro.fast.delta=0,q=>q.quote.ts-=60000]){
+  const snap=setup(),m=fresh();mutate(snap);step(m,emptyHistory(),snap,t);assert(!m.accounts.P.position)
+ }
+ const noDip=input(t,100),m=fresh()
+ noDip.sets[4].at(-1)[1]-=.08
+ step(m,emptyHistory(),noDip,t)
+ assert(!m.accounts.P.position&&m.accounts.N.position)
+ console.log('G · opposing 3m and 5m, 1.8x, independent recovery, no chase, stale and missing inputs passed')
 }

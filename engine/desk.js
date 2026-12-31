@@ -128,7 +128,7 @@ function renderLab(){
  if(tabIndex===7){
   const group=state.trendRows,lab=state.trendStudy,base=group?.find(r=>r.id==='N')
   if(!base||!lab){box.textContent='Waiting for the trend study';return}
-  const d=state.observation?.d
+  const d=state.observation?.researchSide??state.observation?.d
   box.innerHTML='<h4>Trend tests · '+dt(lab.started)+'</h4><p>Signal side · '+(d?direction(d):'Pending')+' · Matches show aligned frames and the minimum needed. N follows primary rules. Closed trades since this test started.</p>'+
    '<table><thead><tr><th>Strategy</th><th>Matches</th><th>Pace needed</th><th>Open</th><th>Closed</th><th>Net</th><th>vs N</th><th>Win %</th><th>Max DD</th><th>Gaps</th></tr></thead><tbody>'+
    group.map(r=>'<tr>'+[r.id+' · '+r.name,r.count==null?'—':r.count+' (need '+r.needed+')',r.threshold==null?'—':fmt(r.threshold,3)+'×',r.side?direction(r.side):'Flat',r.n,r.n?money(r.net):'—',r!==base&&r.n&&base.n?money(r.net-base.net):'—',r.n?fmt(r.win*100,1):'—',r.n?fmt(r.dd*100,1)+'%':'—',r.gaps].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
@@ -168,7 +168,7 @@ function renderLab(){
   const control=rows.find(x=>x.id==='G')
   if(!control||!state.trial){box.textContent='Waiting for the research worker';return}
   const variants=rows.filter(r=>'GHIJKLM'.includes(r.id))
-  const rule={G:'Current bot · same start',H:'3 min before reversing',I:'3 consecutive 15s windows of aligned taker volume',J:'Reject opposing wicks ≥40% of candle range',K:'Skip moves ≥1.5× prior 14-bar ATR from open',L:'Wait 1–5 min after a reversal signal or losing retry',M:'Requires all five filters'}
+  const rule={G:'Legacy matched control',H:'3 min before reversing',I:'3 consecutive 15s windows of aligned taker volume',J:'Reject opposing wicks ≥40% of candle range',K:'Skip moves ≥1.5× prior 14-bar ATR from open',L:'Wait 1–5 min after a reversal signal or losing retry',M:'Requires all five filters'}
   const memory=variants.filter(r=>r.lastMemory).map(r=>{
    const x=r.lastMemory,m=x.decision.memory
    return '<p>'+r.id+' · '+dt(x.t)+' · '+x.reason+' after '+m.previousId.slice(0,8)+' ('+resultAmount(m.previousNet)+' USDT). '+m.count+' clean examples · '+(m.count<5?'initial wait':'mean '+resultAmount(m.mean)+' USDT')+'</p>'

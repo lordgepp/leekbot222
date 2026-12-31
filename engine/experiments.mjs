@@ -115,3 +115,23 @@ export function trendRule(k,trends,side){
   threshold==null?'Missing volume baseline':count>=needed?'':'Need '+needed+' of '+frames.length+' · '+bad.map(z=>z.minutes+'m '+(z[key]>0?'up':z[key]<0?'down':'mixed')).join(', ')
  return {key,count,needed,threshold,reason}
 }
+
+// Primary G is distinct from the legacy research account with ID G.
+export function pullbackSignal(base,m,t){
+ if(!base)return null
+ const f=m?.fast
+ const ready=f?.ready&&t>=m.at&&t-m.at<3000&&[f.move,f.delta,f.buy,f.sell].every(Number.isFinite)
+ const delta=ready?f.delta:null
+ return {...base,setup:'G · Trend pullback',delta,d:Math.sign(delta||0),
+  recovery:ready?{at:m.at,move:f.move,buy:f.buy,sell:f.sell}:null}
+}
+export function pullbackRule(trends,a){
+ const d=a?.d,high=trends.slice(3),count=high.filter(z=>d&&z.d===d).length
+ const pullbacks=trends.slice(0,2).filter(z=>z.body*d<0||z.d*d<0).map(z=>z.minutes)
+ const reason=!a?.recovery?'Waiting for fresh 15s trades':!d?'Balanced 15s pressure':
+  high.some(z=>z.d==null)?'Waiting for closed 30m and 1h candles':
+  count!==2?'Need 30m and 1h trends with 15s pressure':
+  !pullbacks.length?'Waiting for a 3m or 5m pullback':
+  !(a.recovery.move*d>0)?'Waiting for price to follow 15s pressure':''
+ return {key:'G-pullback',threshold:1,needed:2,count,pullbacks,reason}
+}

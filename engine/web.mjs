@@ -40,21 +40,24 @@ splice(' const matches=f.filter',' const stats=closed',` const slot=now+1
   const ms=minutes*60000
   return z&&z.end===Math.floor(now/ms)*ms?z:{minutes,d:null}
  })
- const count=trends.filter(z=>z.d===d).length
- $('setupTrend').innerHTML=head('03 / Required · closed trends')+trends.map(z=>item((z.minutes===60?'1h':z.minutes+'m')+' · closed',z.d==null?'Pending':z.d===1?'↑ Up':z.d===-1?'↓ Down':'Mixed',z.d==null?null:z.d===d,z.d==null?'Missing or stale candle':'EMA 8 / 20 · '+fmt(z.fast)+' / '+fmt(z.slow)+' · VWAP '+fmt(z.vw)+' · Close '+fmt(z.close)+' · 3-bar move '+fmt(z.momentum*100,2)+'% (context)')).join('')+item('Required for '+direction(d),count+' / 5',count===5,'All five must match the entry side. EMA 8 vs 20 sets direction. A close up to 0.15% across 20-bar VWAP is allowed. Three-bar momentum is informational.')
+ const bounce=!s?.error&&now-s?.observation?.recovery?.at<10000?s.observation.recovery:null
+ const dips=trends.slice(0,2).filter(z=>z.d*d<0||z.body*d<0)
+ $('setupTrend').innerHTML=head('03 / G · Trend pullback · live')+trends.slice(3).reverse().map(z=>item((z.minutes===60?'1h':'30m')+' · closed',z.d==null?'Pending':z.d===1?'↑ Up':z.d===-1?'↓ Down':'Mixed',z.d==null?null:z.d===d,'EMA 8 / 20 with 0.15% VWAP tolerance')).join('')+
+ item('3m or 5m pullback',dips.map(z=>z.minutes+'m').join(' + ')||'None',!!dips.length,'Either closed candle or trend against the higher timeframe direction qualifies.')+
+ item('15s price change',bounce?fmt(bounce.move,3):'Pending',bounce?bounce.move*d>0:null,'Price and net taker volume must both turn in the entry direction.')+
+ '<div class=ruleNote>15m trend · '+(trends[2].d==null?'Pending':trends[2].d>0?'Up':trends[2].d<0?'Down':'Mixed')+' · context only</div>'
 `)
 html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
  .replace('First target aims for at least 3R and 100% margin return before funding. A quarter can run toward at least 300% on that portion.', 'New primary entries close the whole position at three times planned risk.')
  .replace("line('Liq. estimate',fmt(p.liq))","line('Liquidation',p.model==='stop-only'?'Excluded in simulation':fmt(p.liq))")
  .replace('3R minimum target','First target')
- .replace('1.0× pace · 0.4% stop','1.0× pace · 5/5 trends')
- .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. The EMA direction tolerates up to 0.15% against VWAP. Three-bar momentum and patterns are context only. Re-entry requires a new quote while flat. Primary trades close 100% at 3R net. Core targets +300%, Fast +375% and Max +450% of margin. Base stops on margin are Core −100%, Fast −125%, Max −150%. Stop research and AG vary this threshold. This hypothetical test excludes liquidation except for research accounts T and U.')
- .replace('trend and patterns are context only','five closed trends required')
- .replace('Auto · both sides · 1.0× trigger','Auto · 5 aligned trends + 1.0× pace')
+ .replace('1.0× pace · 0.4% stop','1.0× pace · G pullback')
+ .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'G requires matching closed 1h and 30m trends, an opposing closed candle or trend on 3m or 5m, and 15s taker delta and price change back in the higher trend direction. The EMA direction tolerates up to 0.15% against VWAP. Three-bar momentum and patterns are context only. Re-entry requires a new quote while flat. Primary trades close 100% at 3R net. Core targets +300%, Fast +375% and Max +450% of margin. Base stops on margin are Core −100%, Fast −125%, Max −150%. Stop research and AG vary this threshold. This hypothetical test excludes liquidation except for research accounts T and U.')
+ .replace('trend and patterns are context only','30m + 1h with pullback')
+ .replace('Auto · both sides · 1.0× trigger','Auto · G pullback + 1.0× pace')
  .replaceAll('s?.lastDecision>=end+B','false').replaceAll('s.lastDecision<end+B','true')
  .replace("if(false)reasons.push('Entry used for this 15m candle.')",'')
  .replace("false?'Next candle pending':",'').replace("false?'Already used':'Once per bar',s?true:null","'New quote',null")
- .replace('if(!chosen)reasons', "if(chosen&&!s?.position&&trends.some(z=>z.d!==chosen))reasons.push(direction(chosen)+' needs matching trends on '+trends.filter(z=>z.d!==chosen).map(z=>z.minutes===60?'1h':z.minutes+'m').join(', ')+'.');if(!chosen)reasons")
  .replace("'Stop '+fmt(stop)", "proposed?'Stop '+fmt(proposed.stop):'Blocked'")
  .replace(" const decision=s?.lastDecision",` const preview=s?.position||proposed
  $('setupRisk').innerHTML+=item('Initial stop','−'+fmt(100*(preview?.netStop??s?.limits?.stopMultiple??1),0)+'%',null,'Paper stop on margin. Liquidation excluded. Fast and Max can lose more than the margin.')
@@ -100,7 +103,10 @@ html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
  .replace("const delta=closed&&a?.delta!=null?a.delta:tape?stats.buy-stats.sell:null","const delta=closed?a?.delta:state?.observation?.delta")
  .replace('const stats=closed?', 'const stats=closed?')
  .replace('const tape=stats&&','const tape=closed&&stats&&')
- .replace("const b=book[end],hist=", "const b=state?.market?.observed?{full:state.market.full,buy:(state.market.observed+(state.observation?.delta??0))/2,sell:(state.market.observed-(state.observation?.delta??0))/2}:null,hist=")
+ .replace("const b=book[end],hist=", "const b=!s?.error&&now-s?.observation?.recovery?.at<10000?{...s.observation.recovery,full:true}:null,hist=")
+ .replace("item('Taker delta'+tag","item((closed?'Taker delta':'15s taker delta')+tag")
+ .replace("If tied or older than 10 seconds, use candle direction.","G requires matching price movement over the same 15 seconds.")
+ .replace("No clear side. Both trade pressure and candle direction are neutral.","Waiting for directional 15s trade pressure.")
  .replace('const tape=closed&&stats&&','const tape=(closed||state?.observation?.delta!=null)&&stats&&')
  .replace('const a=state?.observation','const a=state?.error?null:state?.observation')
  .replace("setInterval(recoverFeeds,2500)","setInterval(refreshHistory,15000)")
@@ -161,4 +167,5 @@ html=html.replace('plan({d:auto,stop}', 'plan({d:auto,stop,full3R:true}').replac
 html=html.replace('</script>',()=>read('engine/brain.js')+'\n</script>')
 if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
 new Function(html.split('<script>')[1].split('</script>')[0])
+html=html.replace('const delta=closed?a?.delta:state?.observation?.delta','const delta=closed?a?.delta:b?state?.observation?.delta:null')
 fs.writeFileSync('public/index.html',html)

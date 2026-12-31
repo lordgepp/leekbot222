@@ -1,13 +1,13 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
-import {trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
+import {pullbackSignal,pullbackRule,trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
 import {shadows,simulate} from './replay.mjs'
 import {assess,gate,gates,evolve,observe,review} from './intel.mjs'
 import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
 import {exits,setExit,updateExit} from './exits.mjs'
 import {advance,begin} from './forward.mjs'
 import {track,newPath,lossScreens,init32,roll,grade,context32} from './evidence.mjs'
-export const version='pace-3.3.0'
+export const version='pace-3.4.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -84,7 +84,7 @@ export function quoteOK(q,t){
 export function confirmed(packet,t){
  return [3,5,15,30,60].map((minutes,j)=>{
   const ms=minutes*60000,end=Math.floor(t/ms)*ms
-  try{return {minutes,end,...trendFeature(candles(packet.sets[5-j],ms,end,60))}}
+  try{const bars=candles(packet.sets[5-j],ms,end,60),last=bars.at(-1);return {minutes,end,body:last.c-last.o,...trendFeature(bars)}}
   catch{return {minutes,end,d:null}}
  })
 }
@@ -176,7 +176,9 @@ export function step(state,history,packet,t){
  const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
  let a=null
  try{a=liveSignal(packet,t)}catch{}
- state.signal=a?{pace:a.pace,d:a.d,source:a.setup,delta:a.delta,end:a.end}:null
+ const baseline=a
+ a=pullbackSignal(baseline,packet.micro,t)
+ state.signal=a?{pace:a.pace,d:a.d,source:a.setup,recovery:a.recovery,researchSide:baseline.d,delta:a.delta,end:a.end}:null
  state.error=good?null:'Stale or missing bid, ask or mark'
  if(!good){
   state.flow=[]
@@ -191,9 +193,11 @@ export function step(state,history,packet,t){
  if(a&&(!prev.length||t-prev.at(-1).at>=1000))prev.push({at:t,end:a.end,pace:a.pace})
  const acceleration=!!(ref&&a.pace>=ref.pace*1.2&&a.pace>ref.pace)
  const market={trends:state.trends,price:q.last,spread:q.ask-q.bid,observed:(packet.tape?.buy||0)+(packet.tape?.sell||0),full:!!packet.tape?.full,pattern:ctx?.pattern,rate:packet.rate??null,acceleration,depth:packet.depth,quoteAge:t-q.ts}
+ const tapeStats={observed:market.observed,full:market.full}
+ market.observed=a?.recovery?a.recovery.buy+a.recovery.sell:0;market.full=!!a?.recovery
  state.market=market
  const flow=pressure(state,packet.tape,t)
- const info=a?facts(packet,a,flow):null
+ const info=baseline?facts(packet,baseline,flow):null
  const primary=state.accounts.P
  const v=a?vector({...a,aligned:ctx.aligned},market):null
  const x=a?assess(a,v,market,packet,history.P,t,primary.limits.name,flow):null
@@ -231,6 +235,12 @@ export function step(state,history,packet,t){
   evolve(brain,history,t,emit);brain.checkedDay=Math.floor(t/day)
  }
  simulate(brain,q,packet,state.trends[2].d,t,emit)
+ const main={a,ctx,v,x,market}
+ const oldCtx=baseline?context(packet,baseline,t):null
+ const oldMarket={...market,...tapeStats,pattern:oldCtx?.pattern}
+ const oldV=baseline?vector({...baseline,aligned:oldCtx.aligned},oldMarket):null
+ const research={a:baseline,ctx:oldCtx,v:oldV,market:oldMarket,x:baseline?assess(baseline,oldV,oldMarket,packet,history.P,t,primary.limits.name,flow):null}
+ if(research.x)research.x.bar=packet.frames?.['3m']?.bar
  const m=primary.manual,mp=m.position
  markPosition(mp,q,packet,t,out,'manual')
  manual(primary,q,t)
@@ -238,7 +248,8 @@ export function step(state,history,packet,t){
  m.trades=m.trades.slice(0,24)
  let closed=false
  for(const k of ids){
-  const s=state.accounts[k],p=s.position,rule=trendRule(k,state.trends,a?.d)
+  const {a,ctx,v,x,market}=k==='P'?main:research
+  const s=state.accounts[k],p=s.position,rule=k==='P'?pullbackRule(state.trends,a):trendRule(k,state.trends,a?.d)
   const pick=arms[k]&&a?choose(k,a,micro,location,rule,lab.triggers,q,t):null
   const threshold=pick?.threshold??rule.threshold
   if(pick)lab.checks[k]=pick
@@ -273,7 +284,7 @@ export function step(state,history,packet,t){
   }
   if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
   if(history[k].at(-1)?.fills?.at(-1)?.quote?.ts>=q.ts){s.reason='Waiting for a new quote after exit';continue}
-  let why=primary.paused?'Emergency pause':pick?pick.why:a.pace<threshold?'Below '+Number(threshold.toFixed(4))+'× pace':!a.d?'No direction':
+  let why=primary.paused?'Emergency pause':pick?pick.why:a.pace<threshold?'Below '+Number(threshold.toFixed(4))+'× pace':!a.d?rule.key==='G-pullback'?rule.reason:'No direction':
    rule.reason?rule.reason:
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':

@@ -39,9 +39,9 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
     trendRows:state.trendStudy?trendIds.map(id=>{
      const account=state.accounts[id],pos=account.position
      const m=metrics(history[id].filter(r=>r.opened>=state.trendStudy.started))
-     const rule=trendRule(id,state.trends,state.signal?.d)
+     const rule=trendRule(id,state.trends,(state.signal?.researchSide??state.signal?.d))
      return {id,name:names[id],n:m.n,win:m.win,net:m.net,dd:m.dd,gaps:m.gaps,side:pos?.d,reason:account.reason,
-      threshold:rule.threshold,count:state.signal?.d?rule.count:null,needed:rule.needed}
+      threshold:rule.threshold,count:(state.signal?.researchSide??state.signal?.d)?rule.count:null,needed:rule.needed}
     }):[],
     stopRows:state.stopStudy?stopIds.map(id=>{
      const account=state.accounts[id],pos=account.position
