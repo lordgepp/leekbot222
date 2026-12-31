@@ -84,3 +84,7 @@ export function entryFilter(k,a,packet,t,rows){
  }
  return info
 }
+
+// Stop budgets are multiples of initial margin, independent from entry sizing.
+export const stopTests={V:'Flexible',W:'Extended',X:'Wide',Y:'Adaptive ATR'}
+export const stopIds=['N',...Object.keys(stopTests)]

@@ -86,9 +86,14 @@ export function plan(s,q,budget,mode=null){
  const mmr=isolated ? .004:null
  const model=isolated?'tier1':legacy?'legacy':mode?'stop-only':null
  const boundary=isolated?e*(d-1/50)/(d-mmr-fee):legacy||!mode?liq:null
- const risk=mode?e/50:loss
+ // Freeze the ATR reading at entry. Never expand the stop on later volatility.
+ const adaptive=s.arm==='Y'
+ if(adaptive&&!(Number.isFinite(s.stopATR)&&s.stopATR>0))return null
+ const multiple=adaptive?Math.min(1.5,Math.max(1,2*s.stopATR*50/e)):({V:1.25,W:1.5,X:2}[s.arm]??1)
+ const risk=mode?multiple*e/50:loss
+ const reserve=mode?(multiple-1)*size*e/50:0
  const reward=core ? .75*e/50:Math.max(3*loss,e/50)
- return {model,mmr,holdTrend:s.arm==='S',marginBudget,plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:mode?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:mode?1:null,partialReturn:core ? .75:null,liq:boundary,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ return {model,mmr,reserve,stopATR:adaptive?s.stopATR:null,holdTrend:s.arm==='S',marginBudget,plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:mode?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:mode?multiple:null,partialReturn:core ? .75:null,liq:boundary,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -272,7 +277,7 @@ export function execute(s,q,t,a){
  if(mode&&!next&&!block)block='Stop buffer or minimum size blocks this mode'
  if(a.live){
   if(!next)return skip(s,t,a,block||'Size too small or stop outside buffer')
-  if(next.margin+next.fees>s.balance)return skip(s,t,a,'Insufficient paper margin')
+  if(next.margin+next.reserve+next.fees>s.balance)return skip(s,t,a,'Insufficient paper margin')
   if((next.liq!=null&&(q.mark-next.liq)*a.d<=0)||(q.mark-next.stop)*a.d<=0||((a.d>0?q.bid:q.ask)-next.stop)*a.d<=0)return skip(s,t,a,'Spread or mark beyond stop')
  }
  if(!next){s.reason=block||'Stop or liquidation buffer';log(s,t,'Skipped',s.reason);return}

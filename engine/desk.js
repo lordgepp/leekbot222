@@ -90,12 +90,27 @@ buttons.forEach((b,i)=>b.onclick=()=>{tabIndex=i;buttons.forEach((x,j)=>x.classL
 function renderLab(){
  if(!state?.research)return
  const rows=state.research
- const key=JSON.stringify([tabIndex,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
+ const key=JSON.stringify([tabIndex,tabIndex===6?[state.stopRows,state.trends?.[2]?.atr,state.quote?.last]:null,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
  if(key===labKey)return
  labKey=key
  const p=rows[accountIndex],box=$('labView')
  const money=n=>'<span class="'+sign(n)+'">'+fmt(n)+'</span>'
  const select='<select aria-label="Research account" id="acct">'+rows.map((r,i)=>'<option '+(i===accountIndex?'selected':'')+'>'+r.id+' · '+r.name+'</option>').join('')+'</select>'
+ if(tabIndex===6){
+  const lab=state.stopStudy,group=state.stopRows,base=group?.find(x=>x.id==='N')
+  if(!lab||!base){box.textContent='Waiting for the stop tests';return}
+  const y=group.find(r=>r.id==='Y'),atr=state.trends?.[2]?.atr,ref=state.quote?.last
+  const preview=atr&&ref&&!state.error?Math.max(1,Math.min(1.5,100*atr/ref)):null
+  const ratio=r=>r.multiple??({N:1,V:1.25,W:1.5,X:2,Y:preview}[r.id])
+  const label={N:'Baseline',V:'Flexible',W:'Extended',X:'Wide',Y:'Adaptive'}
+  box.innerHTML='<h4>Stop tests · '+dt(lab.started)+'</h4><p>Y · Adaptive '+(y?.side?'at entry':'preview')+' · ATR(14) '+fmt(y?.atr??atr)+' USDT · '+(ratio(y)?'−'+fmt(100*ratio(y),1)+'%':'Pending')+'</p>'+
+   '<table><thead><tr><th>Account</th><th>Initial stop</th><th>Open</th><th>Stop price</th><th>Extra USDT</th><th>Closed</th><th>Net</th><th>vs N</th><th>Win %</th><th>Max DD</th><th>Gaps</th></tr></thead><tbody>'+
+   group.map(r=>'<tr>'+[r.id+' · '+label[r.id],ratio(r)?'−'+fmt(100*ratio(r),1)+'%':'—',r.side?direction(r.side)+(r.first?' · runner':''):'Flat',r.side?fmt(r.stop):'—',r.side&&!r.first?fmt(r.reserve):'—',r.n,r.n?money(r.net):'—',r!==base&&r.n&&base.n?money(r.net-base.net):'—',r.n?fmt(r.win*100,1):'—',r.n?fmt(100*r.dd,1)+'%':'—',r.gaps].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+   '<p>Y uses twice the 14-bar average true range on closed 15m candles. The net loss budget locks at entry between 100% and 150% of initial margin. Preview uses the last price. The runner stop moves to entry.</p>'+
+   '<p>N mirrors LeekBot. These paper simulations exclude liquidation and reserve extra balance for wider stops. Closed results since the test began. Each account can take its next signal once flat.</p>'+
+   '<p>'+(lab.challenger?'Validating '+lab.challenger+' on 30 future closes per account':'Training · 60 clean closes per account')+' · no automatic changes to LeekBot</p>'
+  return
+ }
  if(tabIndex===5){
   const group=rows.filter(r=>'NOQRSTU'.includes(r.id)),base=group.find(r=>r.id==='N'),lab=state.entryStudy
   if(!lab||!base){box.textContent='Waiting for the comparison accounts';return}

@@ -1,13 +1,13 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
-import {entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.4.0'
+import {stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
+export const version='pace-2.5.0'
 export const presets=[{name:'Core',fixedMargin:100},{name:'Fast',marginPct:3.5},{name:'Max',marginPct:5}]
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
  if(!preset)return false
  for(const a of Object.values(state.accounts))a.limits={...preset}
- for(const study of [state.study,state.trial,state.entryStudy])if(study){
+ for(const study of [state.study,state.trial,state.entryStudy,state.stopStudy])if(study){
   study.cut=t;study.challenger=null
  }
  return true
@@ -93,6 +93,10 @@ export function step(state,history,packet,t){
   state.entryStudy={current:'N',started:t,cut:t-1,round:1}
   event(out,'N',t,'trial',{version,accounts:entryIds})
  }
+ if(!state.stopStudy){
+  state.stopStudy={current:'N',started:t,cut:t-1,round:1}
+  event(out,'N',t,'trial',{version,accounts:stopIds})
+ }
  const good=quoteOK(q,t)&&(!state.quote||q.ts>=state.quote.ts&&q.mt>=state.quote.mt)
  let a=null
  try{a=liveSignal(packet,t)}catch{}
@@ -147,7 +151,7 @@ export function step(state,history,packet,t){
   if(why){miss(out,k,s,t,why,a.pace);continue}
   const decision=entryIds.includes(k)?entryFilter(k,a,packet,t,history[k]):trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
-  const signal={...a,slotEnd:q.ts,arm:k,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Five closed trends':true,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
+  const signal={...a,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Five closed trends':true,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
   const v=vector(signal,market)
@@ -156,6 +160,8 @@ export function step(state,history,packet,t){
   event(out,k,t,'open',structuredClone(s.position))
  }
  if(closed){
+  const stopReview=rollback(state.stopStudy,history,t)||walk(state.stopStudy,history,t,stopIds)
+  if(stopReview){state.stopStudy.latest=stopReview;event(out,'N',t,'review',stopReview)}
   const comparison=rollback(state.entryStudy,history,t)||walk(state.entryStudy,history,t,entryIds)
   if(comparison){state.entryStudy.latest=comparison;event(out,'N',t,'review',comparison)}
   const trialReview=rollback(state.trial,history,t)||walk(state.trial,history,t,trialIds)

@@ -300,3 +300,39 @@ for(const [i,r] of reverse.sets[3].entries())for(let j=1;j<=4;j++)r[j]+=12-i*.2
 step(hold,hbook,reverse,t+2000)
 assert.equal(hbook.S[0].why,'15m reversal')
 console.log('All modes past 3 losses, stop math, entry filters, pause, trend hold passed')
+const {plan}=await import('../worker/index.js')
+for(const d of [1,-1]){
+ const mode={name:'Core',fixedMargin:100,balance:2000}
+ const quote={ask:100.01,bid:100}
+ const build=(arm,stopATR)=>plan({d,arm,stopATR},quote,Infinity,mode)
+ const baseline=build('N')
+ for(const [arm,atr,ratio] of [['V',0,1.25],['W',0,1.5],['X',0,2],['Y',.2,1],['Y',baseline.e*.012,1.2],['Y',5,1.5]]){
+  const p=build(arm,atr)
+  assert(Math.abs(p.netStop-ratio)<1e-8)
+  assert.equal(p.tp,baseline.tp)
+  assert.equal(p.runner,baseline.runner)
+  assert.equal(p.size,baseline.size)
+  assert(Math.abs(p.reserve-(ratio-1)*p.margin)<1e-8)
+  const exit=p.stop*(1-d*.0004)
+  assert(Math.abs(((exit-p.e)*d*p.size-p.fees-exit*p.size*.0005)/p.margin+ratio)<1e-8)
+ }
+ assert.equal(build('Y',null),null)
+}
+const arms=fresh(),tradesByArm=emptyHistory(),snapshot=input(t,100)
+for(const row of snapshot.sets[3]){row[2]+=.52;row[3]-=.52}
+step(arms,tradesByArm,snapshot,t)
+const locked=arms.accounts.Y.position.netStop
+assert(locked>1&&locked<1.5)
+for(const key of 'NVWXY')assert.equal(arms.accounts[key].position.e,arms.accounts.P.position.e)
+step(arms,tradesByArm,input(t+200,100,200),t+200)
+assert.equal(arms.accounts.Y.position.netStop,locked)
+step(arms,tradesByArm,input(t+400,97.94,200),t+400)
+assert(!arms.accounts.N.position&&arms.accounts.Y.position&&arms.accounts.W.position)
+step(arms,tradesByArm,input(t+600,103,200),t+600)
+assert(arms.accounts.Y.position.first)
+assert.equal(arms.accounts.Y.position.stop,arms.accounts.Y.position.e)
+const limited=fresh()
+limited.accounts.X.balance=150
+step(limited,emptyHistory(),input(t,100),t)
+assert(!limited.accounts.X.position&&limited.accounts.N.position)
+console.log('Fixed & adaptive stops, reserves, caps, locked ATR, common entries and independent exits passed')

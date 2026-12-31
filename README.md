@@ -53,3 +53,9 @@ insert into leek.desk(id,digest) values (1,'<64 hexadecimal digest characters>')
 The main branch is the intended production source. Vercel should connect the existing leeks-perp-playground project at the repository root. vercel.json supplies only the three public browser settings embedded in the deployed page, runs tests and generates public/. For another project, replace those settings. Never commit server credentials.
 
 Railway currently runs a bundled Function. Before switching to the repository, keep the service variables, domain and port 8787. Check that the Docker build replaces the Function image and its encoded start command. Verify the Node command in railway.json. Avoid an in-position cutover when possible. Do not start a second production service. After deployment, check /health for ready and current, run npm run smoke and compare journal IDs and balance. If the replacement fails, restore the earlier Function deployment with the existing database. Git source configuration alone does not enable either provider integration.
+
+### Stop tests
+
+N is the existing primary-rule baseline. V, W and X target initial net losses of 125%, 150% and 200% of initial margin. Y locks twice the simple mean true range of the last 14 completed 15m bars at entry, expressed as a loss budget at 50× and clamped to 100–150%. The displayed preview uses the last price. Actual sizing uses the simulated fill. Funding can shift the price corresponding to that fixed budget. Stop-only simulations exclude forced liquidation. Each account must cover entry fees, margin and the extra planned loss above margin from its own balance. Gaps can exceed the budget. Core partial and runner exits are unchanged.
+
+The stop panel counts trades opened since the common start and shows closed net results. Accounts may re-enter independently when flat. Automatic reviews require 60 eligible training and 30 holdout trades per account. They do not modify the primary strategy.

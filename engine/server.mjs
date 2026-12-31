@@ -2,6 +2,7 @@ import http from 'node:http'
 import {storage,restore} from './db.mjs'
 import {Feed,bars} from './market.mjs'
 import {step,control,ids,version,presets} from './core.mjs'
+import {stopIds} from './experiments.mjs'
 import {metrics,names} from './study.mjs'
 const env=process.env
 const started=Date.now()
@@ -30,7 +31,13 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  function view(){
   const p=state.accounts.P
   return {...p,presets,checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
-    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,
+    trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,stopStudy:state.stopStudy,
+    stopRows:state.stopStudy?stopIds.map(id=>{
+     const account=state.accounts[id],pos=account.position
+     const m=metrics(history[id].filter(r=>r.opened>=state.stopStudy.started))
+     return {id,n:m.n,win:m.win,net:m.net,dd:m.dd,gaps:m.gaps,side:pos?.d,stop:pos?.stop,first:pos?.first,
+      multiple:pos?.netStop,atr:pos?.stopATR,reserve:pos?.reserve,planned:pos?.plannedLoss}
+    }):[],
     research:ids.map(k=>({id:k,name:names[k],lossCount:state.accounts[k].lossCount||0,lastFilter:state.accounts[k].lastFilter,lastMemory:state.accounts[k].lastMemory,position:state.accounts[k].position?.d||0,reason:state.accounts[k].reason,balance:state.accounts[k].balance,...cache[k]}))}
  }
  async function persist(events){
@@ -99,7 +106,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    refresh()
    if(state.version!==version){
     await persist([{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from:state.version,to:version}}])
-    for(const lab of [state.study,state.trial,state.entryStudy])if(lab){lab.cut=Date.now();lab.challenger=null}
+    for(const lab of [state.study,state.trial,state.entryStudy,state.stopStudy])if(lab){lab.cut=Date.now();lab.challenger=null}
     state.version=version
    }
    const v=state.accounts.P.position
