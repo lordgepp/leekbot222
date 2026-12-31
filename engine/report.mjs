@@ -19,6 +19,7 @@ export function report(state,history,names){
  const reviews=rows.slice(-100).reverse().map(r=>review(r,rows.filter(a=>a.exit<r.opened)))
  return {t:state.checked,version:state.version,started:b.started,policy:b.policy,mode:b.mode,active:s.position?.intel||null,
   reason:state.error||s.reason,current:state.error?null:b.current,open:s.position?.id,accounts,reviews,windows,
+  diary:b.diary||{},decisions:b.decisions||0,signals:b.signals||0,
   missed:b.misses||0,latestMiss:b.lastMiss,latestScenario:b.lastScenario,watching:b.follow.length,replay:b.replay,
   versions:groups(rows,r=>r.version||'Legacy'),regimes:groups(rows,r=>r.intel?.regime||'Unknown'),
   calibration:groups(rows.filter(x=>x.intel&&!x.gap&&!x.fundingUnknown),r=>r.intel.score>=70?'70–100':'Below 70'),

@@ -160,6 +160,8 @@ export function evolve(brain,history,t,emit){
   const paired=pairs(history.I0.filter(r=>r.mode===brain.mode),history[k].filter(r=>r.mode===brain.mode),x.cut,t)
   x.result=verdict(paired,x.phase==='train'?60:30,x.round)
   if(!x.result.enough)continue
+  // Avoid selecting an apparently successful arm that has unobserved open losses.
+  if(brain.openArms?.includes(k)||brain.openArms?.includes('I0'))continue
   const hold=x.phase==='holdout'
   emit('evaluation',{id:k,phase:x.phase,...x.result})
   x.cut=t
@@ -175,7 +177,7 @@ export function evolve(brain,history,t,emit){
 }
 export const horizons=[1,3,5,15,30,60,120,240,720,1440]
 // Prospective quote observations, separate from the settlement ledger.
-export function observe(brain,state,t,emit){
+export function observe(brain,state,t,emit,record){
  const q=state.quote,p=state.accounts.P,mid=q.last
  let w=brain.flat
  if(p.position||p.paused)delete brain.flat
@@ -190,17 +192,19 @@ export function observe(brain,state,t,emit){
    emit('missed',item);brain.misses=(brain.misses||0)+1;delete brain.flat
   }else if(t-w.start>=3600000)delete brain.flat
  }
- for(const job of brain.follow??[]){
+ for(const job of [...(brain.follow||[]),...(brain.researchFollow||[])]){
   const px=job.d===1?q.bid:q.ask
   if(t-job.last>18000)job.gap=true
   job.last=t;job.high=Math.max(job.high,px);job.low=Math.min(job.low,px)
   const h=horizons[job.i]
   if(h&&t>=job.exit+h*minute){
    const valid=t-job.exit-h*minute<18000
-   emit('followup',{id:job.id,h,observed:t,price:valid?px:null,gap:!!job.gap,move:valid?job.d*(px/job.fill-1):null,
+   const send=job.k?((type,value)=>record(job.k,type,value)):emit
+   send('followup',{id:job.id,h,observed:t,price:valid?px:null,gap:!!job.gap,move:valid?job.d*(px/job.fill-1):null,
     high:job.high,low:job.low,reached:job.d===1?job.high>=job.tp:job.low<=job.tp})
    job.i++
   }
  }
  brain.follow=(brain.follow||[]).filter(x=>x.i<horizons.length)
+ brain.researchFollow=(brain.researchFollow||[]).filter(x=>x.i<horizons.length)
 }

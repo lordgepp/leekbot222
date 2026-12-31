@@ -169,6 +169,14 @@ export function step(state,history,packet,t){
  const x=a?assess(a,v,market,packet,history.P,t,primary.limits.name,flow):null
  if(x)x.bar=packet.frames?.['3m']?.bar
  brain.current=x
+ if(x){
+  brain.decisions=(brain.decisions||0)+1
+  if(brain.lastSignal!==a.end&&a.pace>=1&&a.d){
+   brain.lastSignal=a.end;brain.signals=(brain.signals||0)+1
+   event(out,'P',t,'candidate',{intel:x,quote:q,live:packet.live,flow,oi:packet.oi??null,frames:packet.frames})
+  }
+ }
+ brain.openArms=Object.keys(gates).filter(k=>state.accounts[k]?.position)
  if(!brain.lab||brain.checkedDay!==Math.floor(t/day)){
   evolve(brain,history,t,emit);brain.checkedDay=Math.floor(t/day)
  }
@@ -196,7 +204,12 @@ export function step(state,history,packet,t){
      emit('diagnosis',analysis)
      brain.follow.push({id:r.id,exit:t,last:t,i:0,d:r.d,fill:r.fill,tp:r.tp,high:q.last,low:q.last})
      evolve(brain,history,t,emit)
-    }else event(out,k,t,'diagnosis',analysis)
+    }else {
+     event(out,k,t,'diagnosis',analysis)
+     const batch=brain.researchFollow??=[]
+     if(batch.length<2048)batch.push({k,id:r.id,exit:t,last:t,i:0,d:r.d,fill:r.fill,tp:r.tp,high:q.last,low:q.last})
+     else event(out,k,t,'coverage',{id:r.id,reason:'Follow-up capacity reached'})
+    }
     s.trades=s.trades.slice(0,k==='P'?12:1)
    }else if(a?.pace>=threshold&&a.end>p.signal.end)miss(out,k,s,t,'Already in position',a.pace)
    continue
@@ -234,7 +247,7 @@ export function step(state,history,packet,t){
   }
   event(out,k,t,'open',structuredClone(s.position))
  }
- observe(brain,state,t,emit)
+ observe(brain,state,t,emit,(k,type,value)=>event(out,k,t,type,value))
  if(closed){
   const trendReview=rollback(state.trendStudy,history,t)||walk(state.trendStudy,history,t,trendIds)
   if(trendReview){state.trendStudy.latest=trendReview;event(out,'N',t,'review',trendReview)}

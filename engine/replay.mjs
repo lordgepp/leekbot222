@@ -74,3 +74,26 @@ export function mergeChunk(brain,chunk){
  Object.assign(r,{pages:r.pages+1,start:chunk.start,end:r.end??chunk.end,next:chunk.next,done:chunk.done})
  return true
 }
+
+// Backfill only complete one-minute intervals AFTER exit. Never infer fills or
+// near-exit wicks from a candle containing both pre-exit and post-exit data.
+export async function aftermath(rpc,trade,now,minutes){
+ const start=Math.ceil(trade.exit/60000)*60000
+ const horizons=minutes.filter(m=>start+m*60000<=now)
+ if(!horizons.length)return
+ const count=horizons.at(-1),bars=new Map()
+ for(let end=start+(count-1)*60000;end>=start;end-=500*60000){
+  for(const b of await rpc('candles',{bar:'1m',end}))if(b[0]>=start&&b[0]<=end)bars.set(+b[0],b)
+ }
+ let best=0,worst=0,target=false
+ const results=[]
+ for(let i=0;i<count;i++){
+  const b=bars.get(start+i*60000)
+  if(!b)break
+  const high=trade.d>0?b[2]:b[3],low=trade.d>0?b[3]:b[2]
+  best=Math.max(best,trade.d*(high/trade.fill-1));worst=Math.min(worst,trade.d*(low/trade.fill-1))
+  if(trade.d*(high-trade.tp)>=0)target=true
+  if(horizons.includes(i+1))results.push({m:i+1,end:start+(i+1)*60000,close:b[4],move:trade.d*(b[4]/trade.fill-1),best,worst,target})
+ }
+ return {id:trade.id,start,results,through:results.at(-1)?.m||0,gap:results.length!==horizons.length}
+}

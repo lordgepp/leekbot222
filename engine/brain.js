@@ -13,7 +13,7 @@
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
   if(index===0){
-   h=cards([['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
+   h=cards([['Signal checks',s.decisions||0],['1× bars observed',s.signals||0],['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
    '<p>Live paper trading · '+esc(s.version)+' · '+esc(s.mode)+'. Quality scores run in shadow mode. Only validated entry filters can affect new trades.</p>'+
    title('Historical replay · '+(s.replay?.done?'archive boundary reached':(s.replay?.pages||0)+' batches'))+
    '<p>Closed 15m candles, measured one hour forward in the direction of prior momentum. Overlapping price observations, excluding fees. Separate from paper results.</p>'+
@@ -27,7 +27,7 @@
    else h+='<p>Waiting for verified market inputs.</p>'
    if(s.open)h+=title('Snapshot at entry')+'<p>'+(s.active?esc(s.active.policy)+' · '+esc(s.active.regime)+' · quality '+s.active.score:'This trade predates the intelligence release.')+'</p>'
   }else if(index===2){
-   if(m)h=cards([['Raw matches',m.raw],['Independent clusters¹',m.clusters],['Compatible',m.n],['Tight matches',m.strict]])+
+   if(m)h=cards([['Raw matches',m.raw],['Separated clusters¹',m.clusters],['Compatible',m.n],['Tight matches',m.strict]])+
     '<p>¹ One-hour separation is an estimate. Only compatible closes count toward statistics. Legacy examples are context only.</p>'+
     tbl('Earlier entry|Distance|Compatible|Exit|Net USDT',m.examples.map(x=>[dt(x.t),fmt(x.dist,3),x.compatible?'Yes':'Legacy / other mode',x.why,num(x.net)]))+
     title('Compatible returns on margin')+tbl('Win rate|Mean|Winner|Loser|MFE price|MAE price|Observed range',[[pc(m.win),pc(m.mean),pc(m.winner),pc(m.loser),pc(m.mfe),pc(m.mae),m.range?m.range.map(pc).join(' to '):'—']])
@@ -35,6 +35,12 @@
   }else if(index===3){
    h=title('Primary trade reviews · hypotheses, not proven causes')+tbl('Closed|Side|Entry|Net|Finding|Earlier failures|Confidence|Next test|MFE|MAE',s.reviews.map(x=>[dt(x.t),direction(x.side),num(x.entry),num(x.net),x.reason,x.previousFailures,x.confidence,x.next,pc(x.mfe),pc(x.mae)]))+
    title('Alternative exits · excluded from balances')+'<p>'+s.watching+' post-exit studies active. Only trades opened after release get complete quote simulations.</p>'
+   h+=title('After the exit · primary trades')+'<p>Price moves in the original direction, measured from the exit fill using complete one-minute candles starting at the next minute boundary. Target touches do not prove an executable fill.</p>'
+   for(const r of s.reviews){
+    const diary=s.diary?.[r.id]
+    if(!diary?.results.length)continue
+    h+='<details><summary>'+esc(dt(r.t)+' · '+direction(r.side)+' · '+r.why)+' · '+diary.through+' min tracked</summary>'+tbl('Minutes|Close|Move|Best|Worst|Target touched',diary.results.map(x=>[x.m,num(x.close),pc(x.move),pc(x.best),pc(x.worst),x.target?'Yes':'No']))+'</details>'
+   }
    if(s.latestScenario)h+=tbl('Plan|Simulation|Result|Est. USDT',s.latestScenario.results.map(r=>[r.name,r.model,r.why,num(r.net)]))
   }else if(index===4){
    const w=s.latestMiss
@@ -50,7 +56,7 @@
    title('Primary strategy versions')+scores(s.versions)+title('Primary quality score · forward evidence')+scores(s.calibration)
   }
   const el=$('brainBody'),scroll=[...el.querySelectorAll('.brainTable')].map(x=>x.scrollLeft)
-  if(index===6&&el.querySelector('details[open]'))return
+  if(el.querySelector('details[open]'))return
   el.innerHTML=h
   el.querySelectorAll('.brainTable').forEach((x,i)=>x.scrollLeft=scroll[i]||0)
  }

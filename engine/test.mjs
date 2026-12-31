@@ -510,3 +510,14 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert.equal(restoredV3.state.accounts.P.position.id,current.id)
  console.log('V3 pre-entry capture, clusters, chronology, retry gates, holdout rejection, promotion, rollback, replay isolation and restart passed')
 }
+{
+ const {aftermath}=await import('./replay.mjs')
+ const candles=[[0,0,1000,0,111],[60000,100,103,99,101],[120000,102,110,101,104],[180000,104,106,103,105]]
+ const p={id:'post',exit:1,d:1,fill:100,tp:108}
+ const snapshot=await aftermath(async()=>candles,p,240000,[1,3,5])
+ assert.equal(snapshot.through,3)
+ assert(!snapshot.results[0].target&&snapshot.results[1].target)
+ assert(snapshot.results[1].best<.11)
+ assert((await aftermath(async()=>candles.slice(2),p,240000,[1,3])).gap)
+ console.log('Retrospective tracking excludes entry-minute extremes, gaps and future closes')
+}

@@ -1,4 +1,5 @@
-import {mergeChunk,replayChunk} from './replay.mjs'
+import {horizons} from './intel.mjs'
+import {aftermath,mergeChunk,replayChunk} from './replay.mjs'
 import {report} from './report.mjs'
 import http from 'node:http'
 import {storage,restore,scanPages} from './db.mjs'
@@ -65,10 +66,28 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
   console.error('Paper worker halted',e.message.slice(0,100))
   if(!exiting){exiting=true;feed?.stop();setTimeout(()=>process.exit(1),300)}
  }
+ let diaryBusy=false,nextDiary=0
+ function backtrack(now){
+  if(diaryBusy||!state.brain||now<nextDiary||feed.pending.size>500)return
+  const diary=state.brain.diary??={}
+  const trade=history.P.slice(-100).find(r=>horizons.some(h=>h>(diary[r.id]?.through||0)&&Math.ceil(r.exit/60000)*60000+h*60000<=now)
+    &&(diary[r.id]?.retry||0)<now)
+  if(!trade){nextDiary=now+30000;return}
+  diaryBusy=true;nextDiary=now+5000
+  aftermath(rpc,trade,now,horizons).then(record=>serial(async()=>{
+   if(!ready||!record)return
+   const prior=diary[trade.id]?.through||0
+   if(record.gap)record.retry=now+300000
+   diary[trade.id]=record
+   for(const id of Object.keys(diary))if(!history.P.slice(-100).some(r=>r.id===id))delete diary[id]
+   if(record.through>prior)await persist([{id:crypto.randomUUID(),type:'postexit',k:'P',t:Date.now(),value:record}]).catch(fatal)
+   delete feed.errors.postexit
+  })).catch(()=>{feed.errors.postexit='Post-exit archive retry pending';nextDiary=now+60000}).finally(()=>{diaryBusy=false})
+ }
  let replayBusy=false,nextReplay=0,reportCache,reportAt=0
  function background(now){
   if(!state.brain||state.brain.replay?.done||replayBusy||now<nextReplay||feed.pending.size>600)return
-  replayBusy=true;nextReplay=now+15000
+  replayBusy=true;nextReplay=now+2300
   const end=state.brain.replay?.next??now-900000
   rpc('candles',{bar:'15m',end}).then(rows=>{
    const chunk=replayChunk(rows,now)
@@ -92,7 +111,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    if(events.some(e=>e.type==='close'))refresh()
    if(events.length||feed.pending.size>=600||now-saved>=9000)await persist(events)
    const entry=state.brain?.current
-   similar=entry?.memory?.examples||[];background(now)
+   similar=entry?.memory?.examples||[];background(now);backtrack(now)
   }).catch(fatal).finally(()=>{busy=false})
  }
  const server=http.createServer(async(req,res)=>{
