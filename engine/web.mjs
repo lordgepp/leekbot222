@@ -26,7 +26,7 @@ socket('business',labels.map(k=>'candle'+k))
 `)
 splice('<div id=botConfig>', '<form id=capitalForm>',`<div id=botConfig>
 <div class="row configTitle"><div><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M1 5h4m5 0h9M1 15h9m5 0h4"/><circle cx="7.5" cy="5" r="2.5"/><circle cx="12.5" cy="15" r="2.5"/></svg>Bot settings</div><button id=pause disabled>Pause bot</button><button id=unlock>Owner sign in ↗</button></div>
-<div class="row modeLegend"><span>Next trade · 50×</span><b id=limitNote></b></div>
+<div id=openTerms hidden></div><div class="row modeLegend"><span>Next trade · 50×</span><b id=limitNote></b></div>
 <div id=modeOptions></div><form id=limitForm><button type=submit>Apply to next trades</button><small id=modeStatus role=status></small></form>
 <div id=modeSummary></div>
 <div class="row modeLinks"><button id=compare>Strategy lab ↗</button><span id=learn hidden></span><span id=modeLock>View only</span></div>
@@ -86,7 +86,7 @@ html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
  .replace("line('Original stop',fmt(x.initialStop))","line('Exit model',x.liq?'Liquidation enabled':x.model==='stop-only'?'Paper stop only':'Legacy')+(x.liq?line('Liquidation estimate',fmt(x.liq)):'')+line('Original stop',fmt(x.initialStop))")
  .replace("line('Original stop',fmt(x.initialStop))","line('Entry mode / planned loss',x.mode?x.mode+' · '+fmt(x.plannedLoss)+' USDT':'Legacy sizing')+line('Original stop',fmt(x.initialStop))")
  .replace('Planned risk is capped at 5 USDT or 1% of balance, whichever is less. Daily halt at 30 USDT of gross losses or three consecutive losses, resetting at UTC midnight.', 'Core, Fast and Max allocate 2%, 3.5% and 5% of balance. Margin is not a loss target. Core rounds down to 0.04 ZEC increments for exact quarter exits. Other modes use 0.01 ZEC. Daily losses are recorded without a cap.')
- .replace("item('Bot enabled',s?", "item('Paper mode',s?.limits?.name||'—',null)+item('Bot enabled',s?")
+ .replace("item('Bot enabled',s?", "item(s?.position?'Entry mode':'Next mode',s?.position?entryTerms(s.position).name:s?.limits?.name||'—',null)+item('Bot enabled',s?")
  .replace("s.paused?'Paused':failed", "s.paused?'Paused':failed")
  .replace("state.paused?'Paused':failed", "state.paused?'Paused':failed")
  .replace("Daily loss limit, loss streak or balance blocks entry.","Insufficient paper balance.")

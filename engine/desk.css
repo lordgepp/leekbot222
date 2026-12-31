@@ -171,3 +171,9 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 #accountMath #cashView{display:flex;justify-content:space-between;margin:5px 0 0;gap:4px}
 #book .outMoney b{font-size:14px}
 }
+#openTerms{margin-top:10px;padding:9px 10px;border:1px solid #594580;background:#2a2143;border-radius:9px;font-size:12px;font-weight:700;color:#edebff}
+#openTerms b{font:700 12px monospace;color:#fff}
+#openTerms small{display:block;margin-top:4px;color:#cbbbeb;font:500 11px system-ui}
+#botConfig .modeLegend{flex-wrap:wrap}
+.tradeTag{flex-wrap:wrap}
+@container(max-width:540px){.tradeTag span{font-size:10px}.tradeTag{gap:4px}}

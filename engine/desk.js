@@ -31,12 +31,23 @@ async function serverRequest(url,opt){
  return r
 }
 let chosenMode='',shownMode=''
+function entryTerms(p){
+ const mode=p.mode||'Unrecorded'
+ const prior=mode==='Core'&&p.marginBudget===100&&/^pace-2\.[0-6]\./.test(p.version||'')
+ const pct=p.entryBalance>0&&p.marginBudget>0?fmt(100*p.marginBudget/p.entryBalance,2).replace(/0+$/,'').replace(/\.$/,'')+'% at entry':''
+ return {name:mode+(prior?' · prior rules':''),allocation:prior?'Fixed $100 budget':pct,
+  stop:p.netStop?'Initial SL −'+fmt(p.netStop*100,0)+'%':''}
+}
 function showModes(s){
  const l=s.limits
  if(!(l?.fixedMargin||l?.marginPct)||!s.presets)return
  if(shownMode!==l.name){chosenMode=shownMode=l.name}
  const cash=cashBalance(s)
- $('limitNote').textContent=l.name+' active'
+ const p=s.position,terms=p&&entryTerms(p)
+ const saved=l.fixedMargin??cash*l.marginPct/100
+ $('limitNote').textContent=l.name+' · $'+fmt(saved)+' est.'
+ $('openTerms').hidden=!p
+ $('openTerms').innerHTML=p?'<div class=row><span>Open now · '+terms.name+'</span><b>$'+fmt(p.margin)+' margin</b></div><small>'+[terms.allocation,terms.stop].filter(Boolean).join(' · ')+'</small>':''
  const key=[cash,l.name,!!ownerToken,chosenMode,s.position?.id,l.stopMultiple].join('-')
  if($('modeOptions').dataset.key===key)return
  $('modeOptions').dataset.key=key
@@ -46,7 +57,7 @@ function showModes(s){
  }).join('')+'</div>'
  const m=s.presets.find(x=>x.name===chosenMode)||l
  const budget=m.fixedMargin??cash*m.marginPct/100
- $('modeSummary').innerHTML='<div class=row><span>Planned loss at stop</span><b>≈ $'+fmt(budget*(m.stopMultiple??1))+'</b></div><small>Margin scales with cash. Fills round down to trade lots. '+(s.position?'Open trade keeps its original settings.':'Stops above 100% use extra cash.')+'</small>'
+ $('modeSummary').innerHTML='<div class=row><span>'+(chosenMode===l.name?'Next trade':'Preview · '+m.name)+' loss at stop</span><b>≈ $'+fmt(budget*(m.stopMultiple??1))+'</b></div><small>Budget updates with cash at entry. Size rounds down to whole lots. '+(s.position?'Open trade keeps its original settings.':'Stops above 100% use extra cash.')+'</small>'
  $('limitForm').querySelector('button').disabled=chosenMode===l.name
 }
 $('compare').onclick=()=>{buttons[0].click();$('research').scrollIntoView({block:'start',behavior:'smooth'})}
@@ -54,7 +65,7 @@ $('unlock').onclick=()=>{if($('access').hidden)$('login').click();$('access').sc
 $('modeOptions').onclick=e=>{
  const m=e.target.closest('button')?.dataset.mode
  if(!ownerToken||!m)return
- chosenMode=m;showModes(state);$('modeStatus').textContent=m+' selected'
+ chosenMode=m;showModes(state);$('modeStatus').textContent=m===state.limits.name?'Saved for next trade':m+' preview · unsaved'
 }
 $('limitForm').onsubmit=async e=>{
  e.preventDefault()
@@ -280,7 +291,7 @@ function showPositions(p,m,q,t){
   const field=(title,value)=>'<div><small>'+title+'</small><b>'+value+'</b></div>'
   const track=known&&Number.isFinite(entry)&&Number.isFinite(here)?'<div class=tradeTrack aria-hidden=true><i style="left:'+Math.min(here,entry)+'%;width:'+Math.abs(here-entry)+'%"></i><u style="left:'+entry+'%"></u><b style="left:'+here+'%"></b></div>':''
   cards.push('<article class="liveTrade '+tone+'">'+
-   '<div class="row tradeTag"><strong>● OPEN POSITION</strong><span>'+name+' · '+dt(v.opened)+'</span></div>'+
+   '<div class="row tradeTag"><strong>● OPEN POSITION</strong><span>'+name+(v===p?' · '+entryTerms(v).name:'')+' · '+dt(v.opened)+'</span></div>'+
    '<div class=heroLine><div><div class=contract>ZEC / USDT <span>'+direction(v.d)+' '+(v.lev||50)+'×</span></div>'+
    '<div class=tradeVerdict>'+label+'</div></div>'+
    '<div class=heroMoney><small>Net P&amp;L if closed now · est.</small><strong>'+(known?resultAmount(n)+' <em>USDT</em>':'—')+'</strong>'+
