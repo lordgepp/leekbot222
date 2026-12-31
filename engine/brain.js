@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator','Move capture']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator','Move capture','Entry lab']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -162,12 +162,27 @@
    title('Completed studies · prior evidence at entry')+tbl('Start|Setup|Environment|First min adverse|Exit|Net R|Prior cases|Forward mean R',v.recent.map(r=>[dt(r.t),r.tag,r.env,pc(r.early),r.why,num(r.R),r.memory.n,num(r.memory.forward)]))+
    '<p>First 30 comparable completed cases form the reference. Later cases are tracked separately. No automatic promotion.</p>'
  }
+ function filtersView(v){
+  if(!v)return title('Entry lab · waiting for shared server')
+  const rows=Object.values(v.rows),fresh=Date.now()-v.checked<18000
+  return title('Entry lab · forward paper accounts')+
+   cards([['Since',dt(v.started)],['Last tick',v.checked?dt(v.checked):'Starting'],['28-day window',v.fold+1],['Engine errors',v.errors]])+
+   '<p>Independent $2,000 starts · 50× ZEC perpetual · closed balance excludes open P&L. G mirrors primary entry logic from the lab start. Research never changes the primary.</p>'+
+   ['Core','Fast','Max'].map(mode=>title(mode+' · walk selection '+(v.selected[mode]||'G'))+
+    tbl('Variant|Balance $|Net $|Closed|Wins|Peak decline|Worst run|Open P&L|Position / waiting for|Excluded|Liquidations',rows.filter(r=>r.mode===mode).map(r=>[r.k,num(r.balance),num(r.balance-2000),r.n,r.n?pc(r.w/r.n):'—',pc(r.dd),r.worst,r.p&&fresh?num(r.p.live):'—',r.p?(r.p.d>0?'Long':'Short')+(r.p.gap?' · gap':r.p.hit?' · runner':''):r.reason,r.excluded,r.liq]))).join('')+
+   title('Rules frozen at entry')+'<p>ATR requires 15m average true range below 1% of price. Pace skips 1.5× to below 3×. Both applies both filters. G and Both take full 3R without a timer. Both timed adds a 24h cap. B closes half at 3R, protects the rest near break-even and exits by 24h.</p>'+
+   '<p>Half risk, Regime and Isolated each extend Both B independently. Half risk halves sizing after two losses or a 10% drawdown. Regime requires a matching 15m bullish or bearish trend. Isolated models tiered mark liquidation. G isolated tests primary rules. Gap or missing settlement exits are excluded.</p>'+
+   '<p>Walk uses only the previous 28-day window. At least 30 complete trades, positive total R and at most 10R drawdown qualify. Highest (total R minus drawdown R) per trade wins. Defaults to G. No primary promotion.</p>'+
+   title('Latest research exits')+tbl('Local time|Mode|Variant|Exit|Net $',v.recent.map(x=>[dt(x.t),x.mode,x.k,x.why,x.excluded?'Excluded':num(x.net)]))+
+   title('Walk-forward decisions')+tbl('Local time|Mode|Window|Selection',v.reviews.map(x=>[dt(x.t),x.mode,x.fold+1,x.pick]))
+ }
  function draw(){
   const s=data
   if(!s||s.pending)return
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
-  if(index===17)h=captureView(s.capture)
+  if(index===18)h=filtersView(s.filters)
+  else if(index===17)h='<button id="openLab36">Entry lab · 36 forward accounts ↗</button>'+captureView(s.capture)
   else if(index===16)h=weekly3R()
   else if(index>=9)h=draw32(s,index)
   else if(index===0){
@@ -236,6 +251,8 @@
  tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===0)
  b.onclick=()=>{index=i;[...nav.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));$('brainBody').innerHTML='';draw()};nav.append(b)})
  document.addEventListener('click',e=>{if(e.target.closest('a[href="#capture"]')){nav.children[17].click();$('brain').scrollIntoView()}})
+ $('brainBody').addEventListener('click',e=>{if(e.target.id==='openLab36'){nav.children[18].click();location.hash='filters'}})
+ if(location.hash==='#filters'){nav.children[18].click();$('brain').scrollIntoView()}
  if(location.hash==='#capture'){nav.children[17].click();document.getElementById('brain').scrollIntoView()}
  if(location.hash==='#calculator3R'){nav.children[16].click();document.getElementById('brain').scrollIntoView()}
  $('brainLink').onclick=()=>$('brain').scrollIntoView({block:'start',behavior:'smooth'})

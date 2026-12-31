@@ -183,3 +183,5 @@ export function observeCapture(v,packet,t,a,trends,l,primary,presets,emit){
  }
  enroll(v,{...sim,id:crypto.randomUUID()},packet,t,{...z,reason,trade:p?.id,confirmed},emit,tag)
 }
+
+export {start as startCopy,mark as markCopy}

@@ -1,3 +1,4 @@
+import {createLab,tickLab} from './filters.mjs'
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {pullbackSignal,pullbackRule,trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
@@ -334,6 +335,16 @@ export function step(state,history,packet,t){
    else emit('coverage',{reason:'Alternative exit queue full'})
   }
   event(out,k,t,'open',structuredClone(s.position))
+ }
+ try{
+  const shadow=brain.filters??=createLab(t,presets)
+  const reason=primary.paused?'Paused':pullbackRule(state.trends,a).reason||
+   (a&&gates[brain.policy]?gate(brain.policy,x,history.P,q.last):null)
+  tickLab(shadow,presets,packet,t,a&&{d:a.d,pace:a.pace,atr:state.trends[2].atr,regime:x?.regime},reason,
+   (kind,row)=>event(out,'R36',t,'r36-'+kind,structuredClone(row)))
+ }catch(err){
+  if(brain.filters)brain.filters.errors++
+  event(out,'R36',t,'r36-error',{message:String(err.message).slice(0,140)})
  }
  const capture=brain.capture??=initCapture()
  try{

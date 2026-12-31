@@ -23,7 +23,7 @@ export function report(state,history,names){
  const v=b.capture
  const capture=v&&{labels,active:v.jobs.filter(j=>j.tag==='Primary').map(j=>({id:j.id,entry:j.e,d:j.d,t:j.t,mode:j.mode,hold:!state.error&&state.checked-j.hold?.t<5000?j.hold:null,
   paths:j.paths.map(r=>({why:r.why,net:r.net,hit:r.hit,peak:r.peak,floor:r.floor,remaining:r.end?0:r.left/r.n}))})),live:!state.error&&state.checked-v.live?.t<5000?v.live:null,bins:v.bins,episodes:v.episodes,recent:v.recent,pending:v.jobs.length,excluded:v.excluded,skips:v.skips,errors:v.errors||0}
- return {capture,v32:evidence(state,history),exitLab:exitReport(state,history,metrics),structure:research(state,history,names),t:state.checked,version:state.version,started:b.started,policy:b.policy,mode:b.mode,active:s.position?.intel||null,
+ return {filters:b.filters,capture,v32:evidence(state,history),exitLab:exitReport(state,history,metrics),structure:research(state,history,names),t:state.checked,version:state.version,started:b.started,policy:b.policy,mode:b.mode,active:s.position?.intel||null,
   reason:state.error||s.reason,current:state.error?null:b.current,open:s.position?.id,accounts,reviews,windows,
   diary:b.diary||{},decisions:b.decisions||0,signals:b.signals||0,
   missed:b.misses||0,latestMiss:b.lastMiss,latestScenario:b.lastScenario,watching:b.follow.length,replay:b.replay,
