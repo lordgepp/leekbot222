@@ -54,6 +54,9 @@ assert.equal((await other('candles',{bar:'15m',end:t})).length,1)
 await other('release',{rev})
 const again=await restore(rpc)
 assert.equal(again.history.P[0].id,uid)
+assert.deepEqual(again.history.P[0].vector.map(v=>v.toFixed(4)),history.P[0].vector.map(v=>v.toFixed(4)))
+const {scanPages}=await import('./db.mjs')
+assert.equal((await scanPages(rpc,['15m'],()=>false,0))['15m'].n,1)
 step(state,history,input(t+3000,100,200),t+3000)
 assert(state.accounts.P.position)
 assert(control(state,'limits',{risk:10,daily:30,streak:3},t).rejected)
@@ -446,3 +449,64 @@ try{
  assert(download.errors['history-1Mutc'])
 }finally{globalThis.fetch=fetchOriginal}
 console.log('Independent archive cursors, verified exhaustion, error isolation and gap recovery passed')
+
+{
+ const {zone,gate,evolve,neighbors,verdict,observe}=await import('./intel.mjs')
+ const {replayChunk,mergeChunk,simulate,shadows}=await import('./replay.mjs')
+ const {report}=await import('./report.mjs')
+ const {names}=await import('./study.mjs')
+ const D=86400000,u=[1,.2,0,1,0,.1,1,0],loss={opened:t-70000,exit:t-40000,id:'old',d:1,e:100,vector:u,margin:40,net:-10,mode:'Core',intel:{schema:1}}
+ const sample=[loss,{...loss,id:'duplicate'},{...loss,id:'future',exit:t+1},{...loss,gap:true}]
+ const memory=neighbors(sample,u,t,'Core')
+ assert.equal(memory.raw,2);assert.equal(memory.n,1);assert.equal(memory.evidence,'Low evidence')
+ assert(zone([loss],1,100,1,t).blocked)
+ assert(zone([loss],1,100.4,1,t,{t:t-1,c:101}).reclaimed)
+ assert(!zone([loss],1,100,1,t+D).blocked)
+ assert(gate('I3',{d:1,t},[loss],100))
+ assert(!gate('I0',{d:1,t},[loss],100))
+ const made=fresh(),journal=emptyHistory()
+ journal.P=[loss]
+ const out=step(made,journal,input(t,100),t)
+ assert(made.accounts.P.position.intel.t===t)
+ assert.equal(made.accounts.P.position.intel.memory.evidence,'Low evidence')
+ assert(out.some(e=>e.type==='observation'))
+ const h=report(made,journal,names)
+ assert(h.challengers.length>10&&h.timeline.length>0)
+ assert(!step(made,journal,input(t+300,100),t+300).some(e=>e.type==='retrospective'))
+ const log=[],emit=(type,value)=>log.push({type,value})
+ const history=emptyHistory(),brain={mode:'Core',started:0,policy:'I0'}
+ for(let i=0;i<92;i++){
+  const r={opened:i*D+2,exit:i*D+4,mode:'Core',entryBalance:2000,net:0,intel:{schema:1,regime:i%2?'bullish':'Range'}}
+  history.I0.push(r);history.I3.push({...r,net:1+i%2})
+ }
+ evolve(brain,history,60*D,emit)
+ assert.equal(brain.lab.I3.phase,'holdout')
+ assert.equal(brain.policy,'I0')
+ const rejected=structuredClone(brain)
+ const worse=structuredClone(history)
+ worse.I3.slice(60).forEach(x=>x.net=-1)
+ evolve(rejected,worse,91*D,emit)
+ assert.equal(rejected.policy,'I0')
+ evolve(brain,history,91*D,emit)
+ assert.equal(brain.policy,'I3')
+ history.P.push({opened:92*D,exit:92*D+10,entryBalance:2000,net:-180})
+ evolve(brain,history,93*D,emit)
+ assert.equal(brain.policy,'I0');assert.equal(brain.rollbacks,1)
+ const bar=Array.from({length:500},(_,i)=>[i*900000,100,102,99,100+i/1000,120])
+ const chunk=replayChunk(bar,500*900000),target={}
+ assert.equal(chunk.buckets.Continuation.n,471)
+ assert(mergeChunk(target,chunk));assert(!mergeChunk(target,chunk))
+ const current=made.accounts.P.position,copy=structuredClone(current),queue={shadows:[shadows(current)]}
+ const shock=input(t+500,98)
+ simulate(queue,shock.quote,shock,1,t+500,emit)
+ assert(queue.shadows[0].cases.some(r=>r.why==='Liquidation estimate'))
+ simulate(queue,shock.quote,shock,1,t+20000,emit)
+ assert.equal(queue.shadows.length,0);assert.deepEqual(copy,current)
+ const watch={follow:[{exit:t,id:'a',d:1,high:101,low:99,last:t,fill:100,i:0,tp:105}]}
+ observe(watch,made,t+60000,emit)
+ assert.equal(log.at(-1).type,'followup');assert(log.at(-1).value.gap)
+ const restoredV3=await restore(async op=>op==='claim'?{state:JSON.parse(JSON.stringify(made)),rev:1}:[])
+ assert.equal(restoredV3.state.brain.started,made.brain.started)
+ assert.equal(restoredV3.state.accounts.P.position.id,current.id)
+ console.log('V3 pre-entry capture, clusters, chronology, retry gates, holdout rejection, promotion, rollback, replay isolation and restart passed')
+}

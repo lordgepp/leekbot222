@@ -1,5 +1,7 @@
+import {mergeChunk,replayChunk} from './replay.mjs'
+import {report} from './report.mjs'
 import http from 'node:http'
-import {storage,restore} from './db.mjs'
+import {storage,restore,scanPages} from './db.mjs'
 import {Feed,bars} from './market.mjs'
 import {refillDecember,step,control,ids,version,presets} from './core.mjs'
 import {stopIds,trendIds,trendRule} from './experiments.mjs'
@@ -63,6 +65,23 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
   console.error('Paper worker halted',e.message.slice(0,100))
   if(!exiting){exiting=true;feed?.stop();setTimeout(()=>process.exit(1),300)}
  }
+ let replayBusy=false,nextReplay=0,reportCache,reportAt=0
+ function background(now){
+  if(!state.brain||state.brain.replay?.done||replayBusy||now<nextReplay||feed.pending.size>600)return
+  replayBusy=true;nextReplay=now+15000
+  const end=state.brain.replay?.next??now-900000
+  rpc('candles',{bar:'15m',end}).then(rows=>{
+   const chunk=replayChunk(rows,now)
+   if(!chunk.start)throw Error('Missing historical batch')
+   return serial(async()=>{
+    if(!ready)return
+    if(mergeChunk(state.brain,chunk)){
+     delete feed.errors.replay
+     if(chunk.done)await persist([{id:crypto.randomUUID(),type:'replay',k:'P',t:Date.now(),value:state.brain.replay}]).catch(fatal)
+    }
+   })
+  }).catch(()=>{feed.errors.replay='Replay retry pending';nextReplay=Date.now()+60000}).finally(()=>{replayBusy=false})
+ }
  function tick(){
   if(!ready||busy||Date.now()-last<250)return
   busy=true
@@ -72,8 +91,8 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    const events=step(state,history,packet,now)
    if(events.some(e=>e.type==='close'))refresh()
    if(events.length||feed.pending.size>=600||now-saved>=9000)await persist(events)
-   const entry=events.find(e=>e.type==='open'&&e.k==='P')
-   if(entry)rpc('similar',{before:entry.t,vector:entry.value.vector}).then(rows=>{similar=rows}).catch(()=>{})
+   const entry=state.brain?.current
+   similar=entry?.memory?.examples||[];background(now)
   }).catch(fatal).finally(()=>{busy=false})
  }
  const server=http.createServer(async(req,res)=>{
@@ -85,6 +104,10 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    if(path==='/health')return send(200,status())
    if(!ready||Date.now()-saved>25000)return send(503,{error:'Waiting for database lease'})
    if(req.method==='GET'){
+    if(path==='/intelligence'){
+     if(!reportCache||Date.now()-reportAt>3000){reportAt=Date.now();reportCache=JSON.stringify(report(state,history,names))}
+     res.writeHead(200,headers);return res.end(reportCache)
+    }
     if(path==='/state')return send(200,view())
     if(path==='/history')return send(200,await rpc('history',{after:Math.max(0,Number(url.searchParams.get('after'))||0)}))
     if(path==='/candles'&&bars.includes(url.searchParams.get('bar')))return send(200,await rpc('candles',{bar:url.searchParams.get('bar'),end:Number(url.searchParams.get('end'))||Date.now()}))
@@ -110,17 +133,16 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
   try{
    const restored=await restore(rpc)
    ;({state,history,rev}=restored)
-   feed=makeFeed(tick);feed.cursors={...state.cursors};feed.audit=()=>rpc('archive')
+   feed=makeFeed(tick);feed.cursors={...state.cursors};feed.audit=()=>scanPages(rpc,bars,()=>exiting)
    const deposits=refillDecember(state,history,Date.now())
    refresh()
    if(state.version!==version){
     const from=state.version
-    for(const lab of [state.study,state.trial,state.entryStudy,state.stopStudy,state.trendStudy])if(lab){lab.cut=Date.now();lab.challenger=null}
+    // Entry schema and mode, not release time, identify compatible evidence.
     state.version=version
     await persist([...deposits,{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from,to:version}}])
    }
-   const v=state.accounts.P.position
-   if(v?.vector)similar=await rpc('similar',{before:v.opened,vector:v.vector})
+   similar=state.brain?.current?.memory?.examples||[]
    await persist([])
    ready=true;bootError=null;feed.start();timer=setInterval(tick,500)
    console.log('LeekBot ready',version,rev)

@@ -1,6 +1,7 @@
+import {frames as snapshot} from './intel.mjs'
 const symbol='ZEC-USDT-SWAP',frames=['1Dutc','1H','30m','15m','5m','3m'],B=900000
 export const bars=['1m','5m','15m','30m','1H','2H','4H','12Hutc','1Dutc','1Wutc','1Mutc','3m']
-const allowed=['market/candles','market/history-candles','market/ticker','market/books','public/mark-price','public/funding-rate','public/funding-rate-history']
+const allowed=['market/candles','market/history-candles','market/ticker','market/books','public/open-interest','public/mark-price','public/funding-rate','public/funding-rate-history']
 async function read(path,args={}){
  if(!allowed.includes(path))throw Error('Public feed only')
  const url='https://www.okx.com/api/v5/'+path+'?'+new URLSearchParams({instId:symbol,...args})
@@ -51,7 +52,8 @@ export class Feed{
  }
  packet(now=Date.now()){
   const sets=frames.map(k=>Array.from(this.series[k]?.values()||[]).sort((a,b)=>+b[0]-a[0]).slice(0,70))
-  return {sets,quote:{...this.prices},live:this.live,tape:this.tape,depth:now-this.depth?.ts<15000?this.depth:null,rate:this.rate,nextFunding:this.nextFunding,settlements:this.settlements}
+  if(!this.snapshotAt||now-this.snapshotAt>=5000){this.snapshotAt=now;this.closedFrames=snapshot(this.series)}
+  return {sets,frames:this.closedFrames,oi:now-this.oi?.ts<90000?this.oi:null,quote:{...this.prices},live:this.live,tape:this.tape,depth:now-this.depth?.ts<15000?this.depth:null,rate:this.rate,nextFunding:this.nextFunding,settlements:this.settlements}
  }
  socket(group){
   if(this.stopped)return
@@ -101,6 +103,10 @@ export class Feed{
   for(const bar of bars)this.task('recent'+bar,async()=>{
    const now=Date.now()
    this.ingest('candle'+bar,await read('market/candles',{bar,limit:this.series[bar]?.size>=65?5:80}),now)
+  })
+  this.task('interest',async()=>{
+   const [r]=await read('public/open-interest',{instType:'SWAP'})
+   if(+r.oi>=0)this.oi={ts:+r.ts,contracts:+r.oi}
   })
   this.task('rates',async()=>{
    const [x]=await read('public/funding-rate')

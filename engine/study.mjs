@@ -1,5 +1,6 @@
 import {variants,entryTests,stopTests,trendTests} from './experiments.mjs'
-export const names={P:'LeekBot',A:'0.8×',B:'1.0×',C:'1.2×',D:'Trend',E:'Pattern',F:'Acceleration',...variants,...entryTests,...stopTests,...trendTests}
+import {gates} from './intel.mjs'
+export const names={P:'LeekBot',A:'0.8×',B:'1.0×',C:'1.2×',D:'Trend',E:'Pattern',F:'Acceleration',...variants,...entryTests,...stopTests,...trendTests,...gates}
 const total=xs=>xs.reduce((x,y)=>x+y,0)
 export function metrics(rows,base=2000){
  const net=rows.map(x=>x.net),wins=net.filter(x=>x>0),losses=net.filter(x=>x<0)

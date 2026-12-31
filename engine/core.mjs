@@ -1,7 +1,9 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.7.0'
+import {shadows,simulate} from './replay.mjs'
+import {assess,gate,gates,evolve,observe,review} from './intel.mjs'
+export const version='pace-3.0.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -22,7 +24,7 @@ export function configure(state,mode,t){
  if(!preset)return false
  for(const a of Object.values(state.accounts))a.limits={...preset}
  for(const study of [state.study,state.trial,state.entryStudy,state.stopStudy,state.trendStudy])if(study){
-  study.cut=t;study.challenger=null
+  study.modeChanged=t;study.challenger=null
  }
  return true
 }
@@ -97,6 +99,32 @@ function markPosition(p,q,packet,t,out,k){
 }
 export function step(state,history,packet,t){
  const out=[],q=packet.quote
+ const brain=state.brain??={started:t,policy:'I0',timeline:[],follow:[]}
+ const emit=(type,value)=>{
+  event(out,'P',t,type,value)
+  brain.timeline.unshift({t,type,value:type==='counterfactual'?{id:value.id,completed:value.results.length}:value})
+  if(type==='missed')brain.lastMiss=value
+  if(type==='counterfactual')brain.lastScenario=value
+  brain.timeline.length=Math.min(brain.timeline.length,24)
+ }
+ if(!brain.initialized){
+  brain.initialized=true
+  for(const r of history.P.slice(-100))if(r.id&&r.exit<t)emit('retrospective',review(r,history.P))
+  emit('learning',{version,reason:'Forward evidence starts. Older outcomes remain descriptive.'})
+ }
+ if(brain.mode!==state.accounts.P.limits.name){
+  const prior=brain.mode
+  brain.checkedDay=null
+  if(prior){
+   brain.cohorts??={}
+   brain.cohorts[prior]={lab:brain.lab,started:brain.started}
+   brain.lab=brain.cohorts[state.accounts.P.limits.name]?.lab||{}
+   brain.started=brain.cohorts[state.accounts.P.limits.name]?.started||t
+   if(brain.policy!=='I0')emit('rollback',{from:brain.policy,to:'I0',reason:'Owner changed mode'})
+   brain.policy='I0'
+  }
+  brain.mode=state.accounts.P.limits.name
+ }
  if(!state.trial){
   state.trial={current:'G',round:1,cut:t,started:t}
   event(out,'G',t,'trial',{version,accounts:trialIds})
@@ -137,10 +165,18 @@ export function step(state,history,packet,t){
  const flow=pressure(state,packet.tape,t)
  const info=a?facts(packet,a,flow):null
  const primary=state.accounts.P
+ const v=a?vector({...a,aligned:ctx.aligned},market):null
+ const x=a?assess(a,v,market,packet,history.P,t,primary.limits.name,flow):null
+ if(x)x.bar=packet.frames?.['3m']?.bar
+ brain.current=x
+ if(!brain.lab||brain.checkedDay!==Math.floor(t/day)){
+  evolve(brain,history,t,emit);brain.checkedDay=Math.floor(t/day)
+ }
+ simulate(brain,q,packet,state.trends[2].d,t,emit)
  const m=primary.manual,mp=m.position
- markPosition(mp,q,packet,t,out,'M')
+ markPosition(mp,q,packet,t,out,'manual')
  manual(primary,q,t)
- if(mp&&!m.position)event(out,'M',t,'close',m.trades[0])
+ if(mp&&!m.position)event(out,'manual',t,'close',m.trades[0])
  m.trades=m.trades.slice(0,24)
  let closed=false
  for(const k of ids){
@@ -154,8 +190,14 @@ export function step(state,history,packet,t){
    if(!s.position){
     const r=s.trades[0]
     r.duration=t-r.opened;r.quality=r.gap?'gap':r.fundingUnknown?'funding pending':'sampled'
+    const analysis=review(r,history[k])
     history[k].push(r);event(out,k,t,'close',r);closed=true
-    s.trades=s.trades.slice(0,12)
+    if(k==='P'){
+     emit('diagnosis',analysis)
+     brain.follow.push({id:r.id,exit:t,last:t,i:0,d:r.d,fill:r.fill,tp:r.tp,high:q.last,low:q.last})
+     evolve(brain,history,t,emit)
+    }else event(out,k,t,'diagnosis',analysis)
+    s.trades=s.trades.slice(0,k==='P'?12:1)
    }else if(a?.pace>=threshold&&a.end>p.signal.end)miss(out,k,s,t,'Already in position',a.pace)
    continue
   }
@@ -166,17 +208,33 @@ export function step(state,history,packet,t){
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
-  if(why){miss(out,k,s,t,why,a.pace);continue}
+  const policy=k==='P'?brain.policy:k
+  if(!why&&gates[policy]){
+   why=gate(policy,x,history[k],q.last)
+   if(k==='P'&&why&&s.missed!==Math.floor(t/B)+'/'+why)emit('filtered',{policy,reason:why,price:q.last,score:x.score})
+  }
+  if(why){miss(out,k,s,t,why,a.pace,k==='P'?{price:q.last,policy,side:a.d,regime:x.regime,score:x.score,zone:x.zone}:null);continue}
   const decision=(k==='AD'||k==='AG')?entryFilter('O',a,packet,t,history[k]):entryIds.includes(k)?entryFilter(k,a,packet,t,history[k]):trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
   const signal={...a,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Required closed trends':!rule.reason,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
-  const v=vector(signal,market)
+  const intel=k==='P'?{...x,policy,frames:packet.frames,raw:{live:packet.live,tape:packet.tape,oi:packet.oi??null}}:
+   {schema:1,policy,regime:x.regime,score:x.score,aligned:x.aligned,zone:x.zone}
+  // Capture immutable inputs once per distinct signal, linked to all same-tick entries.
+  if(!out.some(e=>e.type==='observation'))event(out,'P',t,'observation',{quote:q,market,frames:packet.frames,tape:structuredClone(packet.tape),live:packet.live,oi:packet.oi??null})
+  s.position.observationId=out.find(e=>e.type==='observation').id
+  s.position.intel=structuredClone(intel)
   Object.assign(s.position,{id:crypto.randomUUID(),version,trendRule:rule,decision,account:k,leverage:50,vector:v,market,alignment:ctx.aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
   s.missed=null
+  if(k==='P'){
+   const jobs=brain.shadows??=[]
+   if(jobs.length<16)jobs.push(shadows(s.position))
+   else emit('coverage',{reason:'Alternative exit queue full'})
+  }
   event(out,k,t,'open',structuredClone(s.position))
  }
+ observe(brain,state,t,emit)
  if(closed){
   const trendReview=rollback(state.trendStudy,history,t)||walk(state.trendStudy,history,t,trendIds)
   if(trendReview){state.trendStudy.latest=trendReview;event(out,'N',t,'review',trendReview)}
@@ -205,7 +263,7 @@ export function control(state,action,payload,t){
  }else if(action==='manual'){
   const old=s.manual.position
   rejected=!payload.order?'Missing order':manual(s,q,t,payload.order)
-  if(!rejected)event(out,'M',t,old?'close':'open',old?s.manual.trades[0]:s.manual.position)
+  if(!rejected)event(out,'manual',t,old?'close':'open',old?s.manual.trades[0]:s.manual.position)
  }else rejected='Unknown paper control'
  event(out,'P',t,rejected?'rejected':'control',{action,rejected,limits:s.limits,capital:s.startingBalance})
  log(s,t,rejected?'Rejected':'Control',rejected||action)

@@ -177,3 +177,19 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 #botConfig .modeLegend{flex-wrap:wrap}
 .tradeTag{flex-wrap:wrap}
 @container(max-width:540px){.tradeTag span{font-size:10px}.tradeTag{gap:4px}}
+#brain{min-width:0;margin-top:12px;border:1px solid #594584;background:linear-gradient(130deg,#201730,#111020 65%);padding:15px}
+#brain h2,#brainLink{color:var(--lime);font-weight:800;letter-spacing:.8px}
+#brainNav,.brainCards{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#brainNav button{font-size:12px;padding:7px 10px}
+#brainNav [aria-pressed=true]{background:#51387f;border-color:#bc92ff}
+#brain p,#brain small,#brainBody{color:#c6bed8;font-size:12px;line-height:1.5}
+#brain h4{color:#cfb4ff;font-size:14px;margin:14px 0 6px}
+.brainCards div{flex:1 1 120px;padding:10px;border-radius:10px;background:#100e1d}
+.brainCards strong{display:block;color:#6ef5cf;font:700 16px monospace;margin-top:6px}
+.brainTable{overflow:auto;max-height:270px;scrollbar-width:thin}
+.brainTable table{width:100%;font:12px monospace;white-space:nowrap;border-collapse:collapse}
+.brainTable th,.brainTable td{text-align:left;padding:8px;border-bottom:1px solid #363048}
+.brainTable th{position:sticky;top:0;background:#211933;color:#ccaaff}
+#brain pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#brain summary{padding:7px 0;cursor:pointer}
+@media(max-width:860px){.terminal #brain{order:5;width:100%}}

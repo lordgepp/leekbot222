@@ -196,7 +196,7 @@ function renderLab(){
   for(const id of ['prevMonth','nextMonth'])$(id).onclick=()=>{day.setUTCMonth(day.getUTCMonth()+(id==='nextMonth'?1:-1));month=day.toISOString().slice(0,7);renderLab()}
  }else{
   const s=state.study
-  box.innerHTML='<h4>Walk-forward review '+(s.round+1)+'</h4>Research preference '+s.current+' · '+(s.challenger?'Testing '+s.challenger+' on 30 new trades per account':'Training · 60 eligible closes per account')+'<p>Trade gaps and missing funding are excluded. The 1.0× primary rule remains fixed.</p><h4>Similar earlier setups · latest primary entry</h4>'+((state.similar||[]).map(x=>line(dt(x.t)+' · distance '+fmt(x.distance,3),fmt(x.net)+' USDT',sign(x.net))).join('')||'No qualifying historical matches yet.')
+  box.innerHTML='<h4>Walk-forward review '+(s.round+1)+'</h4>Research preference '+s.current+' · '+(s.challenger?'Testing '+s.challenger+' on 30 new trades per account':'Training · 60 eligible closes per account')+'<p>Trade gaps and missing funding are excluded. The 1.0× primary rule remains fixed.</p><h4>Similar earlier setups · current signal</h4>'+((state.similar||[]).map(x=>line(dt(x.t)+' · distance '+fmt(x.dist,3),fmt(x.net)+' USDT',sign(x.net))).join('')||'No qualifying historical matches yet.')
  }
  if($('acct'))$('acct').onchange=e=>{accountIndex=e.target.selectedIndex;renderLab()}
 }

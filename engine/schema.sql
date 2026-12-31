@@ -26,7 +26,16 @@ declare d leek.desk; r jsonb; e jsonb;
 begin
  if not exists (select 1 from leek.desk where id=1 and digest=encode(sha256(convert_to(credential,'UTF8')),'hex'))
  then raise insufficient_privilege; end if;
- if op='archive' then
+ if op='segment' then
+  -- Bounded index range. No full archive aggregate on the worker path.
+  return (with page as (
+   select t from leek.bars where bar=args->>'bar' and t>coalesce((args->>'cursor')::bigint,0)
+   order by t limit 40000
+  ), dates as (select t,lag(t,1,(args->>'cursor')::bigint) over(order by t) prev from page)
+  select jsonb_build_object('oldest',min(t),'latest',max(t),'n',count(*),'gap',min(t) filter(where
+   case when args->>'bar'='1Mutc' then to_timestamp(t/1000) at time zone 'UTC' > (to_timestamp(prev/1000) at time zone 'UTC')+interval '1 month'
+   else t-prev>(args->>'ms')::bigint end)) from dates);
+ elsif op='archive' then
   -- Count stored intervals first. Only scan for individual holes on a mismatch.
   return (with spans(bar,ms) as (values ('1m',60000),('3m',180000),('5m',300000),('15m',900000),
     ('30m',1800000),('1H',3600000),('2H',7200000),('4H',14400000),('12Hutc',43200000),
@@ -42,7 +51,7 @@ begin
        else t-prev>ms end order by t desc limit 1) end)), '{}'::jsonb) from counts c);
  elsif op='history' then
   return (select coalesce(jsonb_agg(x),'[]'::jsonb) from
-   (select seq,id,t,account as k,kind as type,payload as value from leek.events
+   (select seq,id,t,account as k,kind as type,payload as value,case when args->>'kind'='close' and account='P' then embedding::text end as cached_vector from leek.events
     where seq>coalesce((args->>'after')::bigint,0) and (args->>'kind' is null or kind=args->>'kind')
     order by seq limit 250) x);
  elsif op='similar' then

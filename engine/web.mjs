@@ -29,7 +29,7 @@ splice('<div id=botConfig>', '<form id=capitalForm>',`<div id=botConfig>
 <div id=openTerms hidden></div><div class="row modeLegend"><span>Next trade · 50×</span><b id=limitNote></b></div>
 <div id=modeOptions></div><form id=limitForm><button type=submit>Apply to next trades</button><small id=modeStatus role=status></small></form>
 <div id=modeSummary></div>
-<div class="row modeLinks"><button id=compare>Strategy lab ↗</button><span id=learn hidden></span><span id=modeLock>View only</span></div>
+<div class="row modeLinks"><button id=brainLink>◈ Intelligence</button><button id=compare>Strategy lab ↗</button><span id=learn hidden></span><span id=modeLock>View only</span></div>
 <details id=funds><summary>Account capital</summary>`)
 splice('<button id=pause disabled>Pause bot</button></div><details id=labInfo>', '<div id=setupPane>', '</div>\n')
 html=html.replace('Starting USDT · bot only','Total capital contributed · USDT').replace('Why no entry?','Decision details').replace('◎ LEEKBOT SETUP','LEEKBOT SETUP')
@@ -63,7 +63,7 @@ html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
 html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
  .replace('</style>',()=>read('engine/desk.css')+'</style>')
  .replace('<div class=terminal>',()=>read('engine/panels.html')+'<div class=terminal>')
- .replace('<div id=notice>',()=>read('engine/research.html')+'<div id=notice>')
+ .replace('<div id=notice>',()=>read('engine/brain.html')+read('engine/research.html')+'<div id=notice>')
  .replace('function line(a,b',()=>read('engine/desk.js')+'\nfunction line(a,b')
  .replaceAll('paperRequest(', 'serverRequest(')
  .replace("body:action==='tick'?JSON.stringify(await packet()):null","body:null")
@@ -150,6 +150,7 @@ splice('<section id=positionsPanel>', '<section id=book>', `<section id=position
 <div id=mathRows></div><small id=cashNote></small></details></section>
 `)
 html=html.replace(" $('summaryLine').innerHTML=historyScore(s)", " $('summaryLine').innerHTML=historyScore(s);$('summaryLine').hidden=view!=='trades'")
+html=html.replace('</script>',()=>read('engine/brain.js')+'\n</script>')
 if(html.includes('paperRequest')||html.includes('await packet()')||html.includes('WORKER_SECRET'))throw Error('Browser isolation')
 new Function(html.split('<script>')[1].split('</script>')[0])
 fs.writeFileSync('public/index.html',html)
