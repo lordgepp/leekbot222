@@ -7,13 +7,15 @@ async function read(path,args={}){
  const r=await fetch(url,{signal:AbortSignal.timeout(7500),redirect:'error'})
  if(!r.ok)throw Error(path+' HTTP '+r.status)
  const x=await r.json()
- if(x.code!=='0'||!x.data?.length||!x.data.every(v=>Array.isArray(v)||v.instId===symbol||(path==='market/books'&&!v.instId&&v.asks&&v.bids)))throw Error('Missing '+path)
+ if(path==='market/history-candles'&&x.code==='0'&&Array.isArray(x.data)&&!x.data.length)return []
+ if(x.code!=='0'||!Array.isArray(x.data)||!x.data.length||!x.data.every(v=>Array.isArray(v)||v.instId===symbol||(path==='market/books'&&!v.instId&&v.asks&&v.bids)))throw Error('Missing '+path)
  return x.data
 }
 export class Feed{
  constructor(onTick){
   this.tick=onTick;this.prices={};this.series={};this.pending=new Map();this.busy=new Set()
   this.sockets={};this.ids=new Set();this.timers=[];this.errors={};this.cursors={}
+  this.round=0;this.retry={};this.empty={};this.archive={};this.repairs={};this.scanned=0
  }
  async task(key,fn){
   if(this.busy.has(key))return
@@ -109,21 +111,57 @@ export class Feed{
    this.settlements=rows.map(x=>({rate:Number(x.realizedRate||x.fundingRate),at:+x.fundingTime})).filter(r=>Number.isFinite(r.rate)&&r.at>0).sort((a,b)=>a.at-b.at)
   })
  }
- backfill(){
-  const k=bars.find(b=>this.cursors[b]!==0)
-  if(!k)return
-  this.task('backfill',async()=>{
-   const end=this.cursors[k]||Math.min(...(this.series[k]?.keys()||[]))
-   if(!Number.isFinite(end))return
-   const rows=await read('market/history-candles',{bar:k,after:end,limit:100})
-   this.ingest('candle'+k,rows)
-   this.cursors[k]=rows.length<100?0:Math.min(...rows.map(x=>+x[0]))
+ scan(){
+  if(!this.audit)return
+  return this.task('archiveScan',async()=>{
+   const summary=await this.audit()
+   this.archive=summary;this.scanned=Date.now()
+   for(const k of bars){
+    const gap=summary[k]?.gap
+    if(gap)this.repairs[k]=gap
+    else {delete this.repairs[k];delete this.errors['repair-'+k]}
+   }
   })
+ }
+ historyStatus(){
+  return {scanned:this.scanned,frames:bars.map(bar=>({bar,...this.archive[bar],complete:this.cursors[bar]===0,
+   cursor:this.cursors[bar],checking:!!this.empty[bar],error:this.errors['history-'+bar]||this.errors['repair-'+bar]||null}))}
+ }
+ backfill(){
+  if(this.pending.size>950)return
+  // Cycle through repairs and older pages. Each queue has its own retries.
+  for(let i=0;i<bars.length*2;i++){
+   const slot=this.round++%(bars.length*2),k=bars[slot%bars.length],repair=slot>=bars.length
+   const key=(repair?'repair-':'history-')+k
+   if(this.busy.has(key)||Date.now()<this.retry[key])continue
+   const end=repair?this.repairs[k]:this.cursors[k]??this.archive[k]?.oldest??Math.min(...(this.series[k]?.keys()||[]))
+   if(!Number.isSafeInteger(end)||end<=0)continue
+   return this.task(key,async()=>{
+    try{
+     const rows=await read('market/history-candles',{bar:k,after:end,limit:300})
+     if(!rows.length){
+      if(repair)throw Error('Gap unavailable at exchange')
+      if(this.empty[k]!==end){this.empty[k]=end;this.retry[key]=Date.now()+3000;return}
+      this.cursors[k]=0;delete this.empty[k];return
+     }
+     delete this.empty[k]
+     const valid=rows.every(r=>{
+      if(!Array.isArray(r)||r[8]!=='1'||r.length<9)return false
+      const [t,o,h,l,c,v]=r.slice(0,6).map(Number)
+      return Number.isSafeInteger(t)&&t>0&&t<end&&[o,h,l,c,v].every(Number.isFinite)&&l>0&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&v>=0
+     })
+     if(!valid)throw Error('Malformed or non-advancing history page')
+     this.ingest('candle'+k,rows)
+     if(repair)delete this.repairs[k]
+     else this.cursors[k]=Math.min(...rows.map(x=>+x[0]))
+    }catch(e){this.retry[key]=Date.now()+30000;throw e}
+   })
+  }
  }
  start(){
   this.socket('public');this.socket('business')
-  this.refresh();this.recover()
-  this.timers=[setInterval(()=>this.recover(),2200),setInterval(()=>this.refresh(),60000),setInterval(()=>this.backfill(),6000)]
+  this.refresh();this.recover();this.scan()
+  this.timers=[setInterval(()=>this.recover(),2200),setInterval(()=>this.refresh(),60000),setInterval(()=>this.backfill(),1000),setInterval(()=>this.scan(),120000)]
  }
  stop(){this.stopped=true;this.timers.forEach(clearInterval);Object.values(this.sockets).forEach(w=>w.close())}
 }

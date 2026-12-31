@@ -30,7 +30,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  }
  function view(){
   const p=state.accounts.P
-  return {...p,presets,checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
+  return {...p,presets,archive:feed.historyStatus(),checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
     trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,stopStudy:state.stopStudy,
     trendStudy:state.trendStudy,
     trendRows:state.trendStudy?trendIds.map(id=>{
@@ -50,7 +50,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  }
  async function persist(events){
   const now=Date.now(),batch=Array.from(feed.pending.entries()).slice(0,1400)
-  state.cursors=feed.cursors
+  if(batch.length===feed.pending.size)state.cursors={...feed.cursors}
   const sample=state.quote&&now-sampled>=60000?{t:now,q:state.quote,market:state.market,signal:state.signal,errors:feed.errors}:null
   const n=await rpc('save',{rev,state,events,bars:batch.map(x=>x[1]),sample})
   if(n!==rev+1)throw Error('Unconfirmed revision')
@@ -71,7 +71,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    const now=last=Date.now(),packet=feed.packet(now)
    const events=step(state,history,packet,now)
    if(events.some(e=>e.type==='close'))refresh()
-   if(events.length||now-saved>=9000)await persist(events)
+   if(events.length||feed.pending.size>=600||now-saved>=9000)await persist(events)
    const entry=events.find(e=>e.type==='open'&&e.k==='P')
    if(entry)rpc('similar',{before:entry.t,vector:entry.value.vector}).then(rows=>{similar=rows}).catch(()=>{})
   }).catch(fatal).finally(()=>{busy=false})
@@ -110,7 +110,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
   try{
    const restored=await restore(rpc)
    ;({state,history,rev}=restored)
-   feed=makeFeed(tick);feed.cursors=state.cursors||{}
+   feed=makeFeed(tick);feed.cursors={...state.cursors};feed.audit=()=>rpc('archive')
    refresh()
    if(state.version!==version){
     await persist([{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from:state.version,to:version}}])

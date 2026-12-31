@@ -72,6 +72,10 @@ assert(walk(study,sets,130).passed)
 sets[study.current].push({net:-200,fees:1,opened:131,exit:132,d:1})
 assert.equal(rollback(study,sets,133).current,'B')
 assert(metrics(sets.A).dd>.08)
+await db.exec("reset role;insert into leek.bars values ('3m',0,'[]'),('3m',360000,'[]'),('1Mutc',1761955200000,'[]'),('1Mutc',1767225600000,'[]');set role anon")
+const summary=await rpc('archive')
+assert.equal(summary['3m'].missing,1);assert.equal(summary['3m'].gap,360000);assert.equal(summary['1Mutc'].missing,1)
+await assert.rejects(api('unauthorized','bad')('archive'))
 await db.close()
 console.log('PostgreSQL + pgvector, lease conflict, recovery, journal, funding, partial exit, isolation, feed dedup, owner checks and walk-forward rollback passed')
 const checkLogin=(confirmed,anonymous=false)=>isOwner('Bearer example',{OWNER_EMAIL:'owner@example.org'},async()=>Response.json({email:'owner@example.org',id:'1',email_confirmed_at:confirmed,is_anonymous:anonymous}))
@@ -384,3 +388,37 @@ assert.equal(primary.accounts.P.position.netStop,1)
 assert.equal(primary.accounts.P.position.marginBudget,100)
 assert.equal(primary.accounts.P.position.threshold,1)
 console.log('Trend trials, mirrored pullbacks, old control, adaptive volume, primary parity passed')
+
+const download=new Feed(()=>{}),fetchOriginal=globalThis.fetch
+const weekly=1762128000000
+for(const k of (await import('./market.mjs')).bars)download.cursors[k]=0
+Object.assign(download.cursors,{'1Wutc':weekly,'1Mutc':1761955200000,'3m':weekly})
+try{
+ let fail=true
+ globalThis.fetch=async url=>{
+  const params=new URL(url).searchParams,k=params.get('bar'),t=+params.get('after')
+  if(k==='1Mutc'&&fail)throw Error('exchange failure')
+  return Response.json({code:'0',data:k==='3m'?[[t-180000,2,3,1,2,10,0,0,'1']]:[]})
+ }
+ await download.backfill()
+ assert.equal(download.cursors['1Wutc'],weekly)
+ await download.backfill()
+ assert(download.errors['history-1Mutc'])
+ await download.backfill()
+ assert.equal(download.cursors['3m'],weekly-180000)
+ download.retry['history-1Wutc']=0
+ await download.backfill()
+ assert.equal(download.cursors['1Wutc'],0)
+ assert.equal(download.cursors['1Mutc'],1761955200000)
+ download.cursors['3m']=0
+ download.audit=async()=>({'3m':{gap:weekly-180000,missing:1}})
+ await download.scan()
+ await download.backfill()
+ assert(download.pending.has('3m.'+(weekly-360000)))
+ globalThis.fetch=async()=>Response.json({code:'0',data:[['malformed']]})
+ download.retry['history-1Mutc']=0
+ await download.backfill()
+ assert.equal(download.cursors['1Mutc'],1761955200000)
+ assert(download.errors['history-1Mutc'])
+}finally{globalThis.fetch=fetchOriginal}
+console.log('Independent archive cursors, verified exhaustion, error isolation and gap recovery passed')

@@ -26,7 +26,21 @@ declare d leek.desk; r jsonb; e jsonb;
 begin
  if not exists (select 1 from leek.desk where id=1 and digest=encode(sha256(convert_to(credential,'UTF8')),'hex'))
  then raise insufficient_privilege; end if;
- if op='history' then
+ if op='archive' then
+  -- Count stored intervals first. Only scan for individual holes on a mismatch.
+  return (with spans(bar,ms) as (values ('1m',60000),('3m',180000),('5m',300000),('15m',900000),
+    ('30m',1800000),('1H',3600000),('2H',7200000),('4H',14400000),('12Hutc',43200000),
+    ('1Dutc',86400000),('1Wutc',604800000),('1Mutc',null::int)),
+  summary as (select bar,min(t) oldest,max(t) latest,count(*) n from leek.bars group by bar),
+  counts as (select bar,ms,n,oldest,latest,case when ms is null then
+    (extract(year from age(to_timestamp(latest/1000) at time zone 'UTC',to_timestamp(oldest/1000) at time zone 'UTC'))*12+
+     extract(month from age(to_timestamp(latest/1000) at time zone 'UTC',to_timestamp(oldest/1000) at time zone 'UTC'))+1)::bigint-n
+    else (latest-oldest)/ms+1-n end missing from summary join spans using(bar))
+  select coalesce(jsonb_object_agg(c.bar,jsonb_build_object('n',n,'oldest',oldest,'latest',latest,'missing',missing,
+    'gap',case when missing>0 then (select t from (select t,lag(t) over(order by t) prev from leek.bars b where b.bar=c.bar) w
+       where case when ms is null then to_timestamp(t/1000) at time zone 'UTC' > (to_timestamp(prev/1000) at time zone 'UTC')+interval '1 month'
+       else t-prev>ms end order by t desc limit 1) end)), '{}'::jsonb) from counts c);
+ elsif op='history' then
   return (select coalesce(jsonb_agg(x),'[]'::jsonb) from
    (select seq,id,t,account as k,kind as type,payload as value from leek.events
     where seq>coalesce((args->>'after')::bigint,0) and (args->>'kind' is null or kind=args->>'kind')

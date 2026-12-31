@@ -90,12 +90,23 @@ buttons.forEach((b,i)=>b.onclick=()=>{tabIndex=i;buttons.forEach((x,j)=>x.classL
 function renderLab(){
  if(!state?.research)return
  const rows=state.research
- const key=JSON.stringify([tabIndex,tabIndex===7?[state.trendRows,state.observation?.d]:null,tabIndex===6?[state.stopRows,state.trends?.[2]?.atr,state.quote?.last]:null,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
+ const key=JSON.stringify([tabIndex,tabIndex===8?state.archive:null,tabIndex===7?[state.trendRows,state.observation?.d]:null,tabIndex===6?[state.stopRows,state.trends?.[2]?.atr,state.quote?.last]:null,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
  if(key===labKey)return
  labKey=key
  const p=rows[accountIndex],box=$('labView')
  const money=n=>'<span class="'+sign(n)+'">'+fmt(n)+'</span>'
  const select='<select aria-label="Research account" id="acct">'+rows.map((r,i)=>'<option '+(i===accountIndex?'selected':'')+'>'+r.id+' · '+r.name+'</option>').join('')+'</select>'
+ if(tabIndex===8){
+  const a=state.archive
+  if(!a?.scanned){box.textContent='Checking the stored candles…';return}
+  const stamp=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'—'
+  const rows=a.frames.map(f=>{
+   const status=f.error?'Retrying':f.missing?'Repairing':f.checking?'Checking start':f.complete?'Complete':'Downloading'
+   return '<tr><td>'+f.bar.replace('utc','')+'</td><td class="'+(f.error||f.missing?'warn':f.complete?'ok':'')+'">'+status+'</td><td>'+fmt(f.n,0)+'</td><td>'+stamp(f.oldest)+'</td><td>'+stamp(f.latest)+'</td><td>'+fmt(f.missing,0)+'</td></tr>'
+  })
+  box.innerHTML='<h4>OKX · ZEC perpetual · '+fmt(a.frames.reduce((n,f)=>n+(f.n||0),0),0)+' closed candles</h4><table><thead><tr><th>Frame</th><th>History</th><th>Stored</th><th>First UTC</th><th>Last UTC</th><th>Internal gaps</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p>Database scan · '+stamp(a.scanned)+' UTC · every two minutes. Gaps count missing intervals between the first and last stored candles. Live feed status is shown above the chart.</p>'
+  return
+ }
  if(tabIndex===7){
   const group=state.trendRows,lab=state.trendStudy,base=group?.find(r=>r.id==='N')
   if(!base||!lab){box.textContent='Waiting for the trend study';return}

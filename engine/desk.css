@@ -70,3 +70,15 @@ details[open] .outCaret{transform:rotate(180deg)}
 #modeOptions button:disabled{opacity:1;cursor:default}
 #modeOptions button[aria-pressed=true]{background:#2a3525;border-color:#bdff67;color:#bdff67}
 #modeOptions small,#limitNote{font-size:12px;color:#c9bfdc}
+
+/* The title and layered landscape share a single baseline on wide screens. */
+@media(min-width:1000px){
+ .banner{height:clamp(130px,11.6vw,208px);display:flex;flex-direction:column;justify-content:center;padding-left:clamp(23px,2.3vw,46px);background:radial-gradient(ellipse at 60% 130%,#933fbe,transparent 57%),linear-gradient(102deg,#160d2b 0%,#30116a 50%,#420ca1 100%)}
+ .banner h1{font-size:clamp(36px,4.15vw,76px);margin-top:8px;white-space:nowrap}
+ .banner h1 br{display:none}
+ .banner h1 em{margin-left:.23em}
+ .banner .eyebrow{font-size:clamp(10px,.83vw,15px);letter-spacing:.22em}
+ .banner:before,.banner .friends,.banner .canopy{transform-origin:right bottom;transform:scaleX(1.12)}
+ .banner:before{mask-image:linear-gradient(to right,transparent,#000 29%)}
+ .banner:after{content:"";position:absolute;inset:0 25% 0 0;z-index:-2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 180' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpattern id='a' width='241' height='117' patternUnits='userSpaceOnUse'%3E%3Cpath d='M150 18l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM24 62h2v2h-2zM99 9h1v1h-1zM200 85h2v2h-2zM75 39h2v2h-2zM215 29h1v1h-1zM133 74h1v1h-1z' fill='%23efcdff' opacity='.7'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M0 0h1200v180H0z'/%3E%3Cpath fill='%23511b88' d='M80 180L340 147 450 166 565 145 662 165 707 147 724 150 773 119 804 144 836 121 868 133 946 84 1010 137 1067 128 1200 148V180Z'/%3E%3Cpath fill='%239e5aca' d='M887 121l59-37 35 29-31-14-6 7-11-5zM749 135l24-16 12 10-15-3z'/%3E%3Cpath fill='%23311563' d='M0 180L241 153 465 179 670 154 789 165 882 142 966 159 1017 130 1150 145 1200 137V180Z'/%3E%3Cpath fill='%231d104d' d='M0 180L340 166 530 180 692 171 766 178 932 157 1132 171 1200 165V180Z'/%3E%3C/svg%3E") no-repeat center/100% 100%}
+}
