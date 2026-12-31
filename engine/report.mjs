@@ -1,5 +1,6 @@
 import {gates,review} from './intel.mjs'
 import {metrics} from './study.mjs'
+import {exitReport} from './exits.mjs'
 function score(rows){
  const {n,win,net,mean,pf,dd,avgWin,avgLoss}=metrics(rows,rows[0]?.entryBalance||2000)
  return {n,win,net,mean,pf,dd,avgWin,avgLoss}
@@ -17,7 +18,7 @@ export function report(state,history,names){
   return {id:k,name:names[k],reason:a.reason,...score(history[k]),open:p&&{side:p.d,e:p.e,margin:p.margin,stop:p.stop,target:p.first?p.runner:p.tp,setup:p.setup,net}}
  })
  const reviews=rows.slice(-100).reverse().map(r=>review(r,rows.filter(a=>a.exit<r.opened)))
- return {structure:research(state,history,names),t:state.checked,version:state.version,started:b.started,policy:b.policy,mode:b.mode,active:s.position?.intel||null,
+ return {exitLab:exitReport(state,history,metrics),structure:research(state,history,names),t:state.checked,version:state.version,started:b.started,policy:b.policy,mode:b.mode,active:s.position?.intel||null,
   reason:state.error||s.reason,current:state.error?null:b.current,open:s.position?.id,accounts,reviews,windows,
   diary:b.diary||{},decisions:b.decisions||0,signals:b.signals||0,
   missed:b.misses||0,latestMiss:b.lastMiss,latestScenario:b.lastScenario,watching:b.follow.length,replay:b.replay,

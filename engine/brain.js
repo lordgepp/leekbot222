@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -56,7 +56,7 @@
   let h=''
   if(index===0){
    h=cards([['Signal checks',s.decisions||0],['1× bars observed',s.signals||0],['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
-   '<p>Live paper trading · '+esc(s.version)+' · '+esc(s.mode)+'. Quality scores run in shadow mode. Only validated entry filters can affect new trades.</p>'+
+   '<p>Live paper trading · '+esc(s.version)+' · '+esc(s.mode)+'. Compare take-profit experiments under TP lab. Quality scores run in shadow mode. Only validated entry filters can affect new trades.</p>'+
    title('Historical replay · '+(s.replay?.done?'archive boundary reached':(s.replay?.pages||0)+' batches'))+
    '<p>Closed 15m candles, measured one hour forward in the direction of prior momentum. Overlapping price observations, excluding fees. Separate from paper results.</p>'+
    tbl('Pattern|Windows|Favorable|Mean move|Wide bars¹',replay.map(([k,x])=>[k,x.n,pc(x.positive/x.n),pc(x.sum/x.n),x.both]))+'<small>¹ A future bar touched both ±2% levels. Order unknown.</small>'+
@@ -94,6 +94,14 @@
     tbl('Experiment|Phase|Days|Needed|Mean daily lift|DD|Cycle',s.challengers.map(x=>[x.id+' · '+x.name,x.phase,x.n??0,x.min??(x.phase==='train'?60:30),pc(x.lift),pc(x.arm?.dd),x.round]))
   }else if(index===6){
    h=title('Most recent recorded events')+s.timeline.map(e=>'<details><summary>'+esc(dt(e.t)+' · '+e.type+' · '+(e.value.reason||e.value.id||e.value.to||''))+'</summary><pre>'+esc(JSON.stringify(e.value,null,2))+'</pre></details>').join('')
+  }else if(index===8){
+   const lab=s.exitLab
+   h=title('Take-profit lab · research only')
+   if(!lab)h+='<p>Waiting for the first evaluation.</p>'
+   else h+='<p>Started '+esc(dt(lab.started))+' · 2,000 paper USDT each. TP0 uses the original mode rules. Primary exits are unchanged. R is the planned loss at the initial stop.</p>'+
+    tbl('Account|Exit plan|Position|Stop|Next target|Closed balance',lab.rows.map(r=>[r.k+' · '+r.name,r.rule,r.open?direction(r.open.side)+' · '+r.open.mode+(r.open.first?' runner':''):'Flat',num(r.open?.stop),r.open?.first&&r.open.target==null?'Trailing':num(r.open?.target),num(r.balance)]))+
+    title('Matched entries vs TP0')+tbl('Plan|Matched|Mean lift in R|Clean closes|Net USDT|Mean USDT|Win rate|PF|Max DD|Partial|Runner exits|Excluded',lab.rows.map(r=>[r.name,r.matched,r.k==='TP0'?'Control':num(r.lift),r.n,num(r.net),num(r.mean),pc(r.win),num(r.pf),pc(r.dd),r.partial,r.runner,r.excluded]))+
+    '<p>Matched trades share entry time, price, side, mode and filter. Results exclude gaps and unknown funding. Balances include all closes. Exits can change when the next entry is available.</p><p>TP1–4 and TP6 protect the remaining size at estimated break-even after costs. TP4 takes 25% with sustained initiative, 75% against it and 50% otherwise. Targets are returns on the margin of each portion. Quantities round to lots.</p>'
   }else{
    h=title('First vs latest · non-overlapping groups')+s.windows.map(w=>w.ready?scores([{...w.first,name:'First '+w.n},{...w.last,name:'Latest '+w.n}]):'<p>'+w.n+' vs '+w.n+' · need '+(2*w.n-base.n)+' more closes</p>').join('')+
    title('Primary strategy versions')+scores(s.versions)+title('Primary quality score · forward evidence')+scores(s.calibration)

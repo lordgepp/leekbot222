@@ -224,7 +224,7 @@ export function execute(s,q,t,a){
    // Executable quote that would realize the net stop after both fees and settled funding.
    p.stop=(d*p.e*p.left+p.fees-p.gross-(p.funding||0)-p.netStop*p.margin)/((d-fee)*(1-d*slip)*p.left)
   }
-  if(p.partialReturn){
+  if(p.partialReturn&&!p.exitRule){
    // Allocate pre-partial funding pro rata. Later settlements belong to the runner alone.
    const carried=p.fundingAtPartial??(p.funding||0)
    const fundingPerUnit=carried/p.size+((p.funding||0)-carried)/p.left
@@ -240,14 +240,22 @@ export function execute(s,q,t,a){
   }
   const why=p.liq!=null&&(q.mark-p.liq)*d<=0?'Liquidation estimate':
    (trigger-p.stop)*d<=0?'Stop':p.structuralExit&&!(p.structuralExit==='Target'&&(trigger-p.runner)*d>=0)?p.structuralExit:p.holdTrend?(p.trendExit?'15m reversal':''):
-   (trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
+   p.exitRule?.fraction===1&&(trigger-p.tp)*d>=0?'Full target':
+   p.runner!=null&&(trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
   if(why){
-   const remain=why==='Target'?(p.partialReturn?p.size/4:Math.floor(p.size*25)/100):0
+   const remain=why==='Target'?(p.exitRule?Math.floor(p.size*(1-p.exitRule.fraction)*100+1e-8)/100:p.partialReturn?p.size/4:Math.floor(p.size*25)/100):0
    const qty=p.left-remain,fill=price*(1-d*slip)
    p.fills.push({t,why,qty,fill,quote:q})
    p.gross+=qty*d*(fill-p.e);p.fees+=fill*qty*fee;p.left=remain
    log(s,t,why,qty.toFixed(2)+' ZEC at '+fill.toFixed(3))
-   if(remain){p.first=true;p.stop=p.e;p.fundingAtPartial=p.funding||0}
+   if(remain){
+    p.first=true;p.stop=p.e;p.fundingAtPartial=p.funding||0
+    if(p.exitRule){
+     const zero=(p.e*(d+fee)-p.fundingAtPartial/p.size)/((d-fee)*(1-d*slip))
+     if((zero-p.stop)*d>0)p.stop=zero
+     p.bestQuote=price
+    }
+   }
    else{
     const net=p.gross-p.fees+(p.funding||0);s.balance+=net;s.lost+=Math.max(-net,0);s.streak=net<0?s.streak+1:0;if(net<0)s.lossCount=(s.lossCount||0)+1
     s.trades.unshift({...p,net,why,fill,exit:t});s.trades=s.trades.slice(0,300);s.position=null;s.reason=why+' · Position closed'

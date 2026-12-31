@@ -528,7 +528,7 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  const {report}=await import('./report.mjs'),{names}=await import('./study.mjs')
  const {execute}=await import('../worker/index.js')
  assert.equal(Object.keys(research).length,13)
- assert.equal(Object.keys(names).length,63)
+ assert.equal(Object.keys(names).length,70)
  const f=new Feed(()=>{})
  const sec=1000,now=Math.floor(t/sec)*sec
  const b=input(now,100)
@@ -605,4 +605,62 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert.equal(refill31(structuredClone(ledger),h,t+1000).length,0)
  assert.equal(ledger.accounts.A.balance,2000)
  console.log('Ledger-specific refill preserves net outcomes and cannot repeat after restart')
+}
+{
+ const {exits,setExit,updateExit,exitReport}=await import('./exits.mjs')
+ const {execute,initial}=await import('../worker/index.js')
+ const {presets}=await import('./core.mjs')
+ const {report}=await import('./report.mjs'),{names}=await import('./study.mjs')
+ const lab=fresh(),h=emptyHistory()
+ step(lab,h,input(t,100),t)
+ for(const k of Object.keys(exits)){
+  const p=lab.accounts[k].position
+  assert.equal(p.e,lab.accounts.P.position.e)
+  assert.equal(p.stop,lab.accounts.P.position.stop)
+  assert.equal(p.experiment,k)
+ }
+ assert(!lab.accounts.P.position.exitRule)
+ assert.equal(lab.accounts.P.position.tp,lab.accounts.TP0.position.tp)
+ assert.equal(lab.accounts.P.position.runner,lab.accounts.TP0.position.runner)
+ if(process.env.TPVIEW)(await import('node:fs')).writeFileSync(process.env.TPVIEW,JSON.stringify(report(lab,h,names)))
+ for(const m of presets)for(const d of [-1,1])for(const k of Object.keys(exits).slice(1)){
+  const s={...initial(),limits:m}
+  const q={ts:t,mt:t,bid:100,ask:100.01,last:100,mark:100}
+  execute(s,q,t,{d,live:true,arm:k,end:start+900000,pace:1,threshold:1,gates:{'Verified inputs':true}})
+  const p=s.position
+  p.funding=-.08
+  setExit(p,k)
+  const rule=p.exitRule
+  const tick=(px,dt)=>{
+   const quote={ts:t+dt,mt:t+dt,bid:px,ask:px,last:px,mark:px}
+   updateExit(p,quote,d)
+   execute(s,quote,t+dt,null)
+  }
+  tick(p.tp,1)
+  if(k==='TP5'){
+   assert.equal(s.trades[0].why,'Full target')
+   assert(Math.abs(s.trades[0].net/p.plannedLoss-3)<1e-6)
+   continue
+  }
+  assert(p.first&&p.left>0)
+  assert(Math.abs(p.left-p.size*(1-rule.fraction))<.010001)
+  assert((p.stop-p.e)*d>0)
+  if(k==='TP4'){
+   assert.equal(rule.fraction,.25)
+   const stop=p.stop
+   tick(p.e*(1+d*.06),2)
+   assert((p.stop-stop)*d>0)
+   tick(p.stop-d*.00001,3)
+   assert.equal(s.trades[0].why,'Stop')
+  }else{
+   const expected=(p.size-p.left)*rule.first+p.left*rule.last
+   tick(p.runner,2)
+   assert(Math.abs(s.trades[0].net/p.margin-expected/p.size)<1e-6)
+  }
+ }
+ const ref={opened:t,exit:t+1,net:4,plannedLoss:4,e:100,d:1,fees:0,mode:'Core'}
+ h.TP0=[ref];h.TP1=[{...ref,net:6},{...ref,opened:t+1},{...ref,gap:true}]
+ const row=exitReport(lab,h,metrics).rows[1]
+ assert.equal(row.matched,1);assert.equal(row.lift,.5);assert.equal(row.excluded,1)
+ console.log('TP research · six plans, three modes, both sides, funding, trailing stop, matched control and primary isolation passed')
 }

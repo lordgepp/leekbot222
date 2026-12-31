@@ -4,6 +4,7 @@ import {trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pr
 import {shadows,simulate} from './replay.mjs'
 import {assess,gate,gates,evolve,observe,review} from './intel.mjs'
 import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
+import {exits,setExit,updateExit} from './exits.mjs'
 export const version='pace-3.1.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
@@ -190,6 +191,10 @@ export function step(state,history,packet,t){
  const v=a?vector({...a,aligned:ctx.aligned},market):null
  const x=a?assess(a,v,market,packet,history.P,t,primary.limits.name,flow):null
  if(x)x.bar=packet.frames?.['3m']?.bar
+ if(!brain.exitStarted){
+  brain.exitStarted=t
+  event(out,'TP0',t,'trial',{started:t,exits})
+ }
  const micro=packet.micro,location=locate(micro,q.last)
  const lab=brain.structure??={started:t,triggers:{},skipped:{}}
  lab.market=micro;lab.location=location;lab.checks={}
@@ -223,6 +228,7 @@ export function step(state,history,packet,t){
   markPosition(p,q,packet,t,out,k)
   if(p?.holdTrend)p.trendExit=state.trends[2].d===-p.d
   manage(p,micro,location,q,t)
+  if(p?.exitRule)updateExit(p,q,location?.sustained)
   execute(s,q,t,null)
   if(p){
    if(p.fills.length!==old)event(out,k,t,'fill',{id:p.id,...p.fills.at(-1)})
@@ -252,7 +258,7 @@ export function step(state,history,packet,t){
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
    k==='F'&&!acceleration?'Need 20% pace increase over 30–60 seconds':null
-  const policy=k==='P'?brain.policy:k
+  const policy=k==='P'||exits[k]?brain.policy:k
   if(!why&&gates[policy]){
    why=gate(policy,x,history[k],q.last)
    if(k==='P'&&why&&s.missed!==Math.floor(t/B)+'/'+why)emit('filtered',{policy,reason:why,price:q.last,score:x.score})
@@ -274,6 +280,7 @@ export function step(state,history,packet,t){
   }
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
+  if(exits[k])setExit(s.position,k)
   if(pick?.timed)lab.triggers[k].used=true
   s.position.thesis=structuredClone(original)
   const intel=k==='P'?{...x,policy,frames:packet.frames,raw:{live:packet.live,tape:packet.tape,oi:packet.oi??null}}:
