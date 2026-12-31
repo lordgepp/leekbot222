@@ -54,7 +54,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  async function persist(events){
   const now=Date.now(),batch=Array.from(feed.pending.entries()).slice(0,1400)
   if(batch.length===feed.pending.size)state.cursors={...feed.cursors}
-  const sample=state.quote&&now-sampled>=60000?{t:now,q:state.quote,market:state.market,signal:state.signal,errors:feed.errors}:null
+  const sample=state.quote&&now-sampled>=60000?{t:now,q:state.quote,market:state.market,micro:state.error?null:state.brain?.structure?.market,signal:state.signal,errors:feed.errors}:null
   const n=await rpc('save',{rev,state,events,bars:batch.map(x=>x[1]),sample})
   if(n!==rev+1)throw Error('Unconfirmed revision')
   rev=n;saved=Date.now()

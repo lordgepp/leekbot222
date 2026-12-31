@@ -81,7 +81,7 @@ export function plan(s,q,budget,mode=null){
   return core?price:(d>0?Math.ceil:Math.floor)(100*price)/100
  }
  // Public ZEC tier 1 snapshot, 2026-12-30. 1 contract = 0.01 ZEC.
- const isolated=s.arm==='T',legacy=s.arm==='U'
+ const isolated=s.arm==='T'||s.arm==='MJ',legacy=s.arm==='U'
  if(isolated&&Math.round(size*100)>21250)return null
  const mmr=isolated ? .004:null
  const model=isolated?'tier1':legacy?'legacy':mode?'stop-only':null
@@ -239,7 +239,7 @@ export function execute(s,q,t,a){
    p.liq=(p.e*(d-1/50)-perUnit)/(d-p.mmr-fee)
   }
   const why=p.liq!=null&&(q.mark-p.liq)*d<=0?'Liquidation estimate':
-   (trigger-p.stop)*d<=0?'Stop':p.holdTrend?(p.trendExit?'15m reversal':''):
+   (trigger-p.stop)*d<=0?'Stop':p.structuralExit&&!(p.structuralExit==='Target'&&(trigger-p.runner)*d>=0)?p.structuralExit:p.holdTrend?(p.trendExit?'15m reversal':''):
    (trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
   if(why){
    const remain=why==='Target'?(p.partialReturn?p.size/4:Math.floor(p.size*25)/100):0

@@ -19,7 +19,7 @@ export function frames(series){
   const a=[...rows.values()].sort((x,y)=>x[0]-y[0]).slice(-60).map(([t,o,h,l,c,v])=>({t:+t,o:+o,h:+h,l:+l,c:+c,v:+v}))
   if(a.length<26)continue
   const f=trendFeature(a),last=a.at(-1),w=a.slice(-26,-1)
-  out[k]={...f,bar:last,closed:true,strength:f.atr?(f.fast-f.slow)/f.atr:null,regime:classify(f,a),
+  out[k]={...f,slope:a.length>27&&f.atr?(f.fast-trendFeature(a.slice(0,-2)).fast)/f.atr:null,bar:last,closed:true,strength:f.atr?(f.fast-f.slow)/f.atr:null,regime:classify(f,a),
    support:Math.min(...w.map(x=>x.l)),resistance:Math.max(...w.map(x=>x.h))}
  }
  return out
@@ -95,12 +95,13 @@ export function gate(k,x,rows,price){
  if(k==='IQ'&&(x.regime!=='Range'||!(x.edge<=.5)))return 'Wait for range edge'
  return ''
 }
+import {diagnose} from './structure.mjs'
 export function review(r,rows){
  const z=zone(rows.filter(x=>x.opened<r.opened),r.d,r.e,r.intel?.atr||r.market?.trends?.[2]?.atr,r.opened)
  const uncertain=r.gap||r.fundingUnknown,liquid=r.why==='Liquidation estimate'
  const reason=uncertain?'Incomplete observations':liquid?'Simulated liquidation':z.count?'Repeated loss zone':
  r.intel?.regime==='Failed breakout'?'Failed breakout':r.net<0&&r.mfe<.001?'Little favorable movement':r.net<0?'Loss · cause uncertain':'Positive outcome'
- return {id:r.id,t:r.exit,side:r.d,entry:r.e,net:r.net,version:r.version,regime:r.intel?.regime||'Unknown',why:r.why,reason,
+ return {structural:diagnose(r),id:r.id,t:r.exit,side:r.d,entry:r.e,net:r.net,version:r.version,regime:r.intel?.regime||'Unknown',why:r.why,reason,
   previousFailures:z.count,confidence:uncertain?'Insufficient':liquid?'Recorded exit':'Hypothesis',
   next:uncertain?'Exclude from validation':liquid?'Compare isolated and stop-only exits':z.count?'Test a reclaim before retry':'Compare delayed entry and hold',
   setup:r.setup,aligned:r.intel?.aligned,delta:r.signal?.delta,pace:r.signal?.pace,mfe:r.mfe,mae:r.mae,duration:r.exit-r.opened,score:r.intel?.score}

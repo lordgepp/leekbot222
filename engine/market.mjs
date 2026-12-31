@@ -1,3 +1,4 @@
+import {FlowTape} from './micro.mjs'
 import {frames as snapshot} from './intel.mjs'
 const symbol='ZEC-USDT-SWAP',frames=['1Dutc','1H','30m','15m','5m','3m'],B=900000
 export const bars=['1m','5m','15m','30m','1H','2H','4H','12Hutc','1Dutc','1Wutc','1Mutc','3m']
@@ -14,7 +15,7 @@ async function read(path,args={}){
 }
 export class Feed{
  constructor(onTick){
-  this.tick=onTick;this.prices={};this.series={};this.pending=new Map();this.busy=new Set()
+  this.micro=new FlowTape();this.tick=onTick;this.prices={};this.series={};this.pending=new Map();this.busy=new Set()
   this.sockets={};this.ids=new Set();this.timers=[];this.errors={};this.cursors={}
   this.round=0;this.retry={};this.empty={};this.archive={};this.repairs={};this.scanned=0
  }
@@ -29,11 +30,12 @@ export class Feed{
    if(ch==='tickers'&&+x.ts>=(q.ts||0))Object.assign(q,{last:+x.last,bid:+x.bidPx,ask:+x.askPx,ts:+x.ts})
    if(ch==='mark-price'&&+x.ts>=(q.mt||0))Object.assign(q,{mark:+x.markPx,mt:+x.ts})
    if(ch==='books5'&&+x.ts>=(this.depth?.ts||0))this.depth={ts:+x.ts,asks:x.asks.slice(0,5).map(v=>v.slice(0,2)),bids:x.bids.slice(0,5).map(v=>v.slice(0,2))}
+   if(ch==="books5"&&this.depth)this.micro.book(this.depth)
    if(ch==='trades'){
     const t=Math.floor(+x.ts/B)*B
     if(!x.tradeId||this.ids.has(x.tradeId)||!['buy','sell'].includes(x.side)||!(+x.sz>0)||t!==Math.floor(now/B)*B)continue
     if(this.tape?.t!==t){this.ids.clear();this.tape={t,buy:0,sell:0,full:!!this.connected&&this.connected<=t}}
-    this.ids.add(x.tradeId);this.tape[x.side]+=+x.sz;this.tape.tradeTime=Math.max(this.tape.tradeTime||0,+x.ts)
+    this.ids.add(x.tradeId);this.micro.trade(x,now);this.tape[x.side]+=+x.sz;this.tape.tradeTime=Math.max(this.tape.tradeTime||0,+x.ts)
    }
    if(ch.startsWith('candle')){
     const bar=ch.slice(6),t=+x[0],values=x.slice(0,6).map(Number)
@@ -43,7 +45,7 @@ export class Feed{
      if(!this.pending.has(key))this.pending.set(key,[bar,values])
      const a=this.series[bar]??=new Map()
      a.set(t,x)
-     if(a.size>110)a.delete(Math.min(...a.keys()))
+     if(a.size>(bar==="1H"?210:110))a.delete(Math.min(...a.keys()))
     }else if(bar==='15m'&&t===Math.floor(now/B)*B&&(!this.live||this.live.t<t||this.live.t===t&&+x[5]>=this.live.v&&now>=this.live.seen)){
      this.live={t,o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],seen:now}
     }
@@ -53,7 +55,7 @@ export class Feed{
  packet(now=Date.now()){
   const sets=frames.map(k=>Array.from(this.series[k]?.values()||[]).sort((a,b)=>+b[0]-a[0]).slice(0,70))
   if(!this.snapshotAt||now-this.snapshotAt>=5000){this.snapshotAt=now;this.closedFrames=snapshot(this.series)}
-  return {sets,frames:this.closedFrames,oi:now-this.oi?.ts<90000?this.oi:null,quote:{...this.prices},live:this.live,tape:this.tape,depth:now-this.depth?.ts<15000?this.depth:null,rate:this.rate,nextFunding:this.nextFunding,settlements:this.settlements}
+  return {sets,micro:this.micro.read(this,now),frames:this.closedFrames,oi:now-this.oi?.ts<90000?this.oi:null,quote:{...this.prices},live:this.live,tape:this.tape,depth:now-this.depth?.ts<15000?this.depth:null,rate:this.rate,nextFunding:this.nextFunding,settlements:this.settlements}
  }
  socket(group){
   if(this.stopped)return
@@ -63,7 +65,7 @@ export class Feed{
   const reset=()=>{
    if(ended)return
    ended=true;clearInterval(clock)
-   if(group==='public'){this.connected=0;if(this.tape)this.tape.full=false}
+   if(group==='public'){this.micro=new FlowTape();this.connected=0;if(this.tape)this.tape.full=false}
    try{w.close()}catch{}
    if(!this.stopped)setTimeout(()=>this.socket(group),1600)
   }
@@ -102,15 +104,16 @@ export class Feed{
  refresh(){
   for(const bar of bars)this.task('recent'+bar,async()=>{
    const now=Date.now()
-   this.ingest('candle'+bar,await read('market/candles',{bar,limit:this.series[bar]?.size>=65?5:80}),now)
+   this.ingest('candle'+bar,await read('market/candles',{bar,limit:this.series[bar]?.size>=65?5:bar==="1H"?200:80}),now)
   })
   this.task('interest',async()=>{
    const [r]=await read('public/open-interest',{instType:'SWAP'})
+   if(+r.oi>=0&&+r.ts>this.oi?.ts)this.prevOI=this.oi
    if(+r.oi>=0)this.oi={ts:+r.ts,contracts:+r.oi}
   })
   this.task('rates',async()=>{
    const [x]=await read('public/funding-rate')
-   this.rate=+x.fundingRate;this.nextFunding=+x.fundingTime
+   this.rateAt=+x.ts;this.rate=+x.fundingRate;this.nextFunding=+x.fundingTime
   })
   this.task('settled',async()=>{
    const rows=await read('public/funding-rate-history',{limit:40})

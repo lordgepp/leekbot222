@@ -193,3 +193,7 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 #brain pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #brain summary{padding:7px 0;cursor:pointer}
 @media(max-width:860px){.terminal #brain{order:5;width:100%}}
+.path31{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:8px;margin:12px 0}
+.path31>div{padding:12px;background:linear-gradient(120deg,#241c39,#161425);border:1px solid #3f335c;border-radius:12px;overflow-wrap:anywhere}
+.path31 b{display:block;color:#c7a4ff;font:700 12px monospace;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.path31 span{font-size:14px;line-height:1.4;color:#f2edff}

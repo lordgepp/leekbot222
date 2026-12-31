@@ -521,3 +521,71 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert((await aftermath(async()=>candles.slice(2),p,240000,[1,3])).gap)
  console.log('Retrospective tracking excludes entry-minute extremes, gaps and future closes')
 }
+
+{
+ const {FlowTape,profile}=await import('./micro.mjs')
+ const {manage,choose,locate,similar,arms:research}=await import('./structure.mjs')
+ const {report}=await import('./report.mjs'),{names}=await import('./study.mjs')
+ const {execute}=await import('../worker/index.js')
+ assert.equal(Object.keys(research).length,13)
+ assert.equal(Object.keys(names).length,63)
+ const f=new Feed(()=>{})
+ const sec=1000,now=Math.floor(t/sec)*sec
+ const b=input(now,100)
+ for(const [j,k] of ['1Dutc','1H','30m','15m','5m','3m'].entries())f.ingest('candle'+k,b.sets[j].map(row=>[...row.slice(0,6),2,200,'1']),now)
+ assert(!f.packet(now-sec).micro.fast.ready)
+ for(let j=900;j>=1;j--){
+  const ts=now-j*sec
+  f.ingest('trades',[{ts,tradeId:'tick'+j,px:100-j*.001,sz:2,side:'buy'}],ts)
+ }
+ const m=f.packet(now).micro
+ assert.equal(m.fast.label,'Initiative')
+ assert.equal(m.slow.label,'Initiative')
+ assert.equal(m.cvd,1800)
+ assert.equal(m.area.total,1800)
+ assert.equal(m.anchors.rolling24.v,100)
+ assert(!f.packet(now+7000).micro.fast.ready)
+ assert.equal(profile([{bins:new Map([[400,80],[401,20]])}]).low,100)
+ const tape=new FlowTape()
+ for(let j=120;j>=1;j--)tape.trade({ts:now-j*sec,px:100,sz:j>15?2:10,side:'sell'},now-j*sec)
+ assert.equal(tape.read(f,now).fast.label,'Possible absorption')
+ const market={...m,atr:1,levels:{support:99.92,high:101},area:{low:99,high:100.1,poc:99.4},bias:1,persistence:.8,slope:1}
+ const lab=fresh(),records=emptyHistory()
+ b.micro=market
+ step(lab,records,b,now)
+ const baseline=lab.accounts.P.position,mi=lab.accounts.MI.position
+ assert(mi&&baseline&&lab.accounts.MC.position)
+ assert.equal(mi.e,baseline.e);assert.equal(mi.stop,baseline.stop)
+ const memory=similar([{...mi,net:1,exit:now},{...mi,net:2,exit:now-1}],mi.thesis,mi.mode)
+ assert.equal(memory.n,1);assert.equal(memory.mean,2)
+ const snap=report(lab,records,names)
+ if(process.env.PREVIEW31)(await import('node:fs')).writeFileSync(process.env.PREVIEW31,JSON.stringify(snap))
+ const loc=locate(market,100),clock={}
+ const trigger=dt=>choose('MT',{pace:1,d:1},market,loc,{},clock,{...b.quote,ts:now+dt,mt:now+dt},now+dt)
+ assert(!trigger(0).why);assert.match(trigger(15000).why,/expired/)
+ const bad={...market,fast:{...m.fast,d:-1},slow:{...m.slow,d:-1}}
+ const frozen=JSON.stringify(mi.thesis)
+ for(let j=1;j<=22;j++){
+  const at=now+1000*j,q={...b.quote,ts:at,mt:at}
+  bad.at=at
+  for(const k of ['P','MI']){
+   const a=lab.accounts[k]
+   manage(a.position,bad,locate(bad,100),q,at)
+   execute(a,q,at,null)
+  }
+  if(j<21)assert(lab.accounts.MI.position)
+ }
+ assert.equal(lab.accounts.MI.trades[0].why,'Structure lost')
+ assert.equal(lab.accounts.P.position.id,baseline.id)
+ assert.equal(JSON.stringify(mi.thesis),frozen)
+ const reverse={...market,fast:{...m.fast,high:100.3,close:100,move:-.08,label:'Failed aggression'},slow:{...m.slow,high:100.5}}
+ const place=locate(reverse,100)
+ assert.equal(place.signals.MR,-1);assert.equal(place.signals.MF,-1)
+ const otherLab=fresh()
+ step(otherLab,emptyHistory(),{...b,micro:reverse},now)
+ assert.equal(otherLab.accounts.MR.position.d,-1)
+ assert.equal(otherLab.accounts.P.position.d,1)
+ assert.equal(otherLab.accounts.MJ.position.model,'tier1')
+ assert.equal(otherLab.accounts.MX.position.model,'stop-only')
+ console.log('3.1 print profile, VWAP, warmup, flow, reversal, paired exits, trigger expiry, leakage, isolation and primary parity passed')
+}

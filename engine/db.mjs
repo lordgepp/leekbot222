@@ -57,7 +57,7 @@ export async function restore(rpc){
  for(const k of ids)restored.accounts[k].limits={...selected}
  for(const k of ids){
   const a=restored.accounts[k]
-  if(restored.version!==defaults.version)a.lastDecision=0
+  // Keep the last executed quote across strategy upgrades.
   a.lossCount=history[k].filter(x=>x.net<0&&Math.floor(x.exit/86400000)===a.day).length
  }
  restored.flow=[]

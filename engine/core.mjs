@@ -3,7 +3,8 @@ import {names,vector,walk,rollback} from './study.mjs'
 import {trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
 import {shadows,simulate} from './replay.mjs'
 import {assess,gate,gates,evolve,observe,review} from './intel.mjs'
-export const version='pace-3.0.0'
+import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
+export const version='pace-3.1.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -44,6 +45,12 @@ function miss(out,k,s,t,reason,pace,decision){
  const key=Math.floor(t/B)+'/'+reason
  s.reason=reason
  if(s.missed===key)return
+ if(arms[k]){
+  const bucket=Math.floor(t/60000)
+  if(s.rejected?.bucket!==bucket)s.rejected={bucket,reasons:[]}
+  if(s.rejected.reasons.includes(reason))return
+  s.rejected.reasons.push(reason)
+ }
  s.missed=key
  const msg=(pace!=null?pace.toFixed(4)+'× · ':'')+reason
  event(out,k,t,'skip',{reason,pace,decision})
@@ -168,12 +175,17 @@ export function step(state,history,packet,t){
  const v=a?vector({...a,aligned:ctx.aligned},market):null
  const x=a?assess(a,v,market,packet,history.P,t,primary.limits.name,flow):null
  if(x)x.bar=packet.frames?.['3m']?.bar
+ const micro=packet.micro,location=locate(micro,q.last)
+ const lab=brain.structure??={started:t,triggers:{},skipped:{}}
+ lab.market=micro;lab.location=location;lab.checks={}
+ lab.preview=a?.d?thesis({...a,arm:'P'},primary,q,t,micro,location):null
+ if(lab.preview)lab.preview.memory=similar(history.P,lab.preview,primary.limits.name)
  brain.current=x
  if(x){
   brain.decisions=(brain.decisions||0)+1
   if(brain.lastSignal!==a.end&&a.pace>=1&&a.d){
    brain.lastSignal=a.end;brain.signals=(brain.signals||0)+1
-   event(out,'P',t,'candidate',{intel:x,quote:q,live:packet.live,flow,oi:packet.oi??null,frames:packet.frames})
+   event(out,'P',t,'candidate',{thesis:lab.preview,micro,intel:x,quote:q,live:packet.live,flow,oi:packet.oi??null,frames:packet.frames})
   }
  }
  brain.openArms=Object.keys(gates).filter(k=>state.accounts[k]?.position)
@@ -188,10 +200,14 @@ export function step(state,history,packet,t){
  m.trades=m.trades.slice(0,24)
  let closed=false
  for(const k of ids){
-  const s=state.accounts[k],p=s.position,rule=trendRule(k,state.trends,a?.d),threshold=rule.threshold
+  const s=state.accounts[k],p=s.position,rule=trendRule(k,state.trends,a?.d)
+  const pick=arms[k]&&a?choose(k,a,micro,location,rule,lab.triggers,q,t):null
+  const threshold=pick?.threshold??rule.threshold
+  if(pick)lab.checks[k]=pick
   const old=p?.fills.length
   markPosition(p,q,packet,t,out,k)
   if(p?.holdTrend)p.trendExit=state.trends[2].d===-p.d
+  manage(p,micro,location,q,t)
   execute(s,q,t,null)
   if(p){
    if(p.fills.length!==old)event(out,k,t,'fill',{id:p.id,...p.fills.at(-1)})
@@ -216,7 +232,7 @@ export function step(state,history,packet,t){
   }
   if(!a){miss(out,k,s,t,'Waiting for fresh 15m candle and 20-bar baseline');continue}
   if(history[k].at(-1)?.fills?.at(-1)?.quote?.ts>=q.ts){s.reason='Waiting for a new quote after exit';continue}
-  let why=primary.paused?'Emergency pause':a.pace<threshold?'Below '+Number(threshold.toFixed(4))+'× pace':!a.d?'No direction':
+  let why=primary.paused?'Emergency pause':pick?pick.why:a.pace<threshold?'Below '+Number(threshold.toFixed(4))+'× pace':!a.d?'No direction':
    rule.reason?rule.reason:
    k==='D'&&!ctx.trend?'Daily, hourly and third timeframe required':
    k==='E'&&!ctx.confirmation?'Waiting for pattern and candle direction':
@@ -226,19 +242,32 @@ export function step(state,history,packet,t){
    why=gate(policy,x,history[k],q.last)
    if(k==='P'&&why&&s.missed!==Math.floor(t/B)+'/'+why)emit('filtered',{policy,reason:why,price:q.last,score:x.score})
   }
+  if(pick&&why&&a.pace>=1&&a.d&&!rule.reason&&!primary.paused&&lab.skipped[k]?.end!==a.end){
+   lab.skipped[k]={end:a.end,n:(lab.skipped[k]?.n||0)+1,why}
+  }
   if(why){miss(out,k,s,t,why,a.pace,k==='P'?{price:q.last,policy,side:a.d,regime:x.regime,score:x.score,zone:x.zone}:null);continue}
   const decision=(k==='AD'||k==='AG')?entryFilter('O',a,packet,t,history[k]):entryIds.includes(k)?entryFilter(k,a,packet,t,history[k]):trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
-  const signal={...a,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned:ctx.aligned,gates:{'Required closed trends':!rule.reason,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!a.d}}
+  const side=pick?.d??a.d,aligned=side===a.d?ctx.aligned:ctx.f.filter(w=>w?.d===side).length
+  const signal={...a,d:side,setup:pick?arms[pick.type]:a.setup,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned,gates:{[pick?'Research trigger':'Required closed trends']:pick?true:!rule.reason,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!side}}
+  const original=k==='P'?lab.preview:thesis(signal,s,q,t,micro,location,pick)
+  if(pick&&original){
+   original.memory=similar(history[k],original,s.limits.name)
+   const block=['MI','MD','MX','MJ'].includes(k)&&!original.fits?'Invalidation outside available risk':
+    ['MG','MD','MR','MF','MC','MP','MS','MX','MJ'].includes(k)&&!original.viable?'Target below round-trip cost':null
+   if(block){miss(out,k,s,t,block,a.pace,original);continue}
+  }
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
+  if(pick?.timed)lab.triggers[k].used=true
+  s.position.thesis=structuredClone(original)
   const intel=k==='P'?{...x,policy,frames:packet.frames,raw:{live:packet.live,tape:packet.tape,oi:packet.oi??null}}:
    {schema:1,policy,regime:x.regime,score:x.score,aligned:x.aligned,zone:x.zone}
   // Capture immutable inputs once per distinct signal, linked to all same-tick entries.
-  if(!out.some(e=>e.type==='observation'))event(out,'P',t,'observation',{quote:q,market,frames:packet.frames,tape:structuredClone(packet.tape),live:packet.live,oi:packet.oi??null})
+  if(!out.some(e=>e.type==='observation'))event(out,'P',t,'observation',{micro,quote:q,market,frames:packet.frames,tape:structuredClone(packet.tape),live:packet.live,oi:packet.oi??null})
   s.position.observationId=out.find(e=>e.type==='observation').id
   s.position.intel=structuredClone(intel)
-  Object.assign(s.position,{id:crypto.randomUUID(),version,trendRule:rule,decision,account:k,leverage:50,vector:v,market,alignment:ctx.aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
+  Object.assign(s.position,{id:crypto.randomUUID(),version,trendRule:pick?{research:pick.type,threshold}:rule,decision,account:k,leverage:50,vector:side===a.d?v:vector(signal,market),market,alignment:aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
   s.missed=null
   if(k==='P'){
    const jobs=brain.shadows??=[]
