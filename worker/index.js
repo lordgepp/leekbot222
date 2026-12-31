@@ -89,7 +89,7 @@ export function plan(s,q,budget,mode=null){
  // Freeze the ATR reading at entry. Never expand the stop on later volatility.
  const adaptive=s.arm==='Y'||s.arm==='AG'
  if(adaptive&&!(Number.isFinite(s.stopATR)&&s.stopATR>0))return null
- const multiple=adaptive?Math.min(1.5,Math.max(1,2*s.stopATR*50/e)):({V:1.25,W:1.5,X:2}[s.arm]??1)
+ const multiple=adaptive?Math.min(1.5,Math.max(1,2*s.stopATR*50/e)):({V:1.25,W:1.5,X:2}[s.arm]??mode?.stopMultiple??1)
  const risk=mode?multiple*e/50:loss
  const reserve=mode?(multiple-1)*size*e/50:0
  const reward=core ? .75*e/50:Math.max(3*loss,e/50)

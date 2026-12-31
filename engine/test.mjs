@@ -148,7 +148,7 @@ for(const k of 'HIJKLM')assert(!sim.accounts[k].position)
 assert(ev.find(e=>e.k==='L'&&e.type==='skip').value.decision.memory.previousId==='stop')
 assert.equal(sim.accounts.M.lastMemory.decision.memory.minutes,3)
 console.log('Migration, control parity, all five gates, memory, gaps and look-ahead checks passed')
-for(const [name,pct] of [['Core',null],['Fast',3.5],['Max',5]]){
+for(const [name,pct] of [['Core',2],['Fast',3.5],['Max',5]]){
  for(const d of [-1,1]){
   const model=fresh(),ledger=emptyHistory(),q=input(t,100)
   if(d===-1){
@@ -159,12 +159,19 @@ for(const [name,pct] of [['Core',null],['Fast',3.5],['Max',5]]){
   step(model,ledger,q,t)
   const pos=model.accounts.P.position
   assert.equal(pos.mode,name)
-  const budget=pct===null?100:model.accounts.P.balance*pct/100
+  const multiple={Core:1,Fast:1.25,Max:1.5}[name]
+  assert.equal(pos.netStop,multiple)
+  assert(Math.abs(pos.reserve-(multiple-1)*pos.margin)<1e-8)
+  assert(Math.abs(pos.plannedLoss-pos.margin*multiple)<1e-8)
+  const budget=model.accounts.P.balance*pct/100
   assert.equal(pos.marginBudget,budget)
   assert(pos.margin<=budget&&pos.margin>budget-(name==='Core' ? .081 : .03))
   assert.equal(pos.size,model.accounts.G.position.size)
   control(model,'limits',{mode:'Max'},t+1)
   assert.equal(pos.mode,name)
+  assert.equal(pos.netStop,multiple)
+  assert(Math.abs(pos.reserve-(multiple-1)*pos.margin)<1e-8)
+  assert(Math.abs(pos.plannedLoss-pos.margin*multiple)<1e-8)
  }
 }
 const stopped=fresh(),book=emptyHistory()
@@ -253,17 +260,32 @@ console.log('5/5 closed gate, Core net stops, tier boundaries, no duplicate and 
 for(const balance of [99,101,1997.80,4000]){
  const old=fresh()
  old.accounts.P.balance=balance
- old.accounts.P.limits={name:'Core',marginPct:2,losses:3}
+ old.accounts.P.limits={name:'Core',fixedMargin:100}
  const {state:migrated,history:journal}=await restore(async op=>op==='claim'?{state:old,rev:1}:[])
  const account=migrated.accounts.P
- assert.equal(account.limits.fixedMargin,100)
+ assert.equal(account.limits.marginPct,2)
  step(migrated,journal,input(t,100),t)
  assert.equal(account.balance,balance)
- if(balance<102){assert(!account.position);continue}
- assert.equal(account.position.marginBudget,100)
- assert(account.position.margin<=100&&account.position.margin>99.91)
+ const cap=balance*.02
+ assert.equal(account.position.marginBudget,cap)
+ assert(account.position.margin<=cap&&account.position.margin>cap-.081)
 }
-console.log('Core fixed margin, migration and insufficient funds passed')
+{
+ const {refillDecember}=await import('./core.mjs')
+ const m=fresh(),a=m.accounts.P,h=emptyHistory()
+ m.version='pace-2.6.0'
+ assert.equal(refillDecember(m,h,t).length,0)
+ a.balance=1829.23
+ a.position={id:'8fd193e9-8f4d-4736-b8bc-35b3f7f34554',gross:0,fees:2.49,funding:-.1,netStop:1}
+ const old=structuredClone(a.position)
+ assert.equal(refillDecember(m,h,t)[0].type,'deposit')
+ assert.equal((a.balance-2.59).toFixed(2),'2000.00')
+ assert.equal((a.balance-a.startingBalance).toFixed(2),'-170.77')
+ assert.deepEqual(old,a.position)
+ assert.equal(refillDecember(JSON.parse(JSON.stringify(m)),h,t).length,0)
+ assert.equal(m.accounts.A.balance,2000)
+}
+console.log('Percentage sizing, migration, one-time cash deposit and P&L preservation passed')
 const {entryFilter}=await import('./experiments.mjs')
 for(const name of ['Core','Fast','Max']){
  const model=fresh(),ledger=emptyHistory()
@@ -272,14 +294,15 @@ for(const name of ['Core','Fast','Max']){
   const now=t+i*2000
   step(model,ledger,input(now,100,200),now)
   const p=model.accounts.P.position
-  assert.equal(p.netStop,1)
+  const ratio={Core:1,Fast:1.25,Max:1.5}[name]
+  assert.equal(p.netStop,ratio)
   assert.equal(p.model,'stop-only')
   assert.equal(p.e,model.accounts.N.position.e)
-  assert.equal(p.plannedLoss.toFixed(6),p.margin.toFixed(6))
+  assert.equal(p.plannedLoss.toFixed(6),(p.margin*ratio).toFixed(6))
   const snap=input(now+500,100,200)
   snap.quote.bid=p.stop-.000001
   step(model,ledger,snap,now+500)
-  assert(Math.abs(ledger.P[i].net/p.margin+1)<.0001)
+  assert(Math.abs(ledger.P[i].net/p.margin+ratio)<.0001)
  }
  assert.equal(model.accounts.P.lossCount,5)
  control(model,'pause',{},t+11000)
@@ -337,6 +360,7 @@ assert(arms.accounts.Y.position.first)
 assert.equal(arms.accounts.Y.position.stop,arms.accounts.Y.position.e)
 const limited=fresh()
 limited.accounts.X.balance=150
+limited.accounts.X.limits={name:"Core",fixedMargin:100} // Legacy reserve rejection
 step(limited,emptyHistory(),input(t,100),t)
 assert(!limited.accounts.X.position&&limited.accounts.N.position)
 console.log('Fixed & adaptive stops, reserves, caps, locked ATR, common entries and independent exits passed')
@@ -385,7 +409,7 @@ const primary=fresh()
 step(primary,emptyHistory(),up,t)
 assert(primary.accounts.P.position&&primary.accounts.N.position&&!primary.accounts.AH.position)
 assert.equal(primary.accounts.P.position.netStop,1)
-assert.equal(primary.accounts.P.position.marginBudget,100)
+assert.equal(primary.accounts.P.position.marginBudget,40)
 assert.equal(primary.accounts.P.position.threshold,1)
 console.log('Trend trials, mirrored pullbacks, old control, adaptive volume, primary parity passed')
 

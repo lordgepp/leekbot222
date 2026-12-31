@@ -82,3 +82,42 @@ details[open] .outCaret{transform:rotate(180deg)}
  .banner:before{mask-image:linear-gradient(to right,transparent,#000 29%)}
  .banner:after{content:"";position:absolute;inset:0 25% 0 0;z-index:-2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 180' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cpattern id='a' width='241' height='117' patternUnits='userSpaceOnUse'%3E%3Cpath d='M150 18l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM24 62h2v2h-2zM99 9h1v1h-1zM200 85h2v2h-2zM75 39h2v2h-2zM215 29h1v1h-1zM133 74h1v1h-1z' fill='%23efcdff' opacity='.7'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M0 0h1200v180H0z'/%3E%3Cpath fill='%23511b88' d='M80 180L340 147 450 166 565 145 662 165 707 147 724 150 773 119 804 144 836 121 868 133 946 84 1010 137 1067 128 1200 148V180Z'/%3E%3Cpath fill='%239e5aca' d='M887 121l59-37 35 29-31-14-6 7-11-5zM749 135l24-16 12 10-15-3z'/%3E%3Cpath fill='%23311563' d='M0 180L241 153 465 179 670 154 789 165 882 142 966 159 1017 130 1150 145 1200 137V180Z'/%3E%3Cpath fill='%231d104d' d='M0 180L340 166 530 180 692 171 766 178 932 157 1132 171 1200 165V180Z'/%3E%3C/svg%3E") no-repeat center/100% 100%}
 }
+/* Risk controls */
+.rail{scrollbar-width:thin;scrollbar-color:#453859 transparent}
+.rail .deskTabs{padding:0 0 9px;border-color:#342e49;margin-bottom:12px}
+.rail .deskTabs #setupBtn[aria-pressed=true]{background:none;color:var(--lime);font:800 12px monospace;letter-spacing:1.65px;text-align:left;padding:3px;border:0}
+#setupBtn:before{content:'◉';margin-right:8px}
+.rail #botConfig{padding:12px;border:1px solid #443560;border-radius:14px;background:linear-gradient(130deg,#231b39,#161326 72%);margin-bottom:12px}
+.configTitle>div{display:flex;align-items:center;gap:7px;font-weight:750;font-size:17px;letter-spacing:-.4px}
+.configTitle svg{color:var(--lav)}
+.rail #unlock,.rail #compare{border:0;background:transparent;color:var(--lav);padding:3px 0;font-size:11px;font-weight:650}
+body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
+#botConfig .modeLegend{margin:13px 0 6px;color:#baafce;font-size:11px}
+#botConfig #limitNote{color:#60eac8;font:600 11px monospace}
+#limitNote:before{content:'● ';font-size:9px}
+#modeOptions>div{gap:6px}
+#modeOptions button{font:inherit;background:#141122;border:1px solid #3b344f;border-radius:9px;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;padding:9px 7px;min-width:0}
+#modeOptions button b{font-size:12px}
+#modeOptions button strong{font:700 clamp(13px,1.08vw,17px) monospace;letter-spacing:-.6px}
+#modeOptions button span{font:11px monospace;color:#c2b6d7}
+#modeOptions button em{font:600 10px monospace;color:#ffa2b6;border-top:1px solid #ffffff1c;padding-top:6px;margin-top:3px}
+#modeOptions button[aria-pressed=true]{background:linear-gradient(135deg,#36412b,#212926);border-color:#bdf56a;color:#c7ff7c}
+#modeOptions button[aria-pressed=true] span{color:#ddf7bd}
+#modeOptions button:enabled:hover{border-color:white}
+#modeSummary{font-size:12px;margin-top:10px}
+#modeSummary b{font:600 12px monospace}
+#modeSummary small,.modeLinks span{font-size:11px;color:#b5acc9}
+#modeSummary small{display:block;line-height:1.35;margin:4px 0 7px}
+.modeLinks{border-top:1px solid #ffffff18;padding-top:5px}
+#funds summary{font-size:12px}
+.rail .choose{gap:2px;padding:3px;background:#090915;border-radius:9px}
+.rail .choose button{border:0;font-size:11px;background:none;color:#b0a8c6;padding:6px 2px;border-radius:6px}
+.rail .choose button[aria-pressed=true]{background:#3d305a;color:#faf7ff}
+.rail #seeLong[aria-pressed=true]{background:#153836;color:#53f0c9}
+.rail #seeShort[aria-pressed=true]{background:#46233b;color:#ff799c}
+.rail .checkpoint{border:1px solid #423557;background:linear-gradient(110deg,#271e40,#181529);padding:11px;margin:9px 0}
+.rail .checkGrid{gap:10px}
+.rail .checkGrid>div{background:#100f1e;border-color:#332e46;border-radius:11px;padding:9px 11px}
+.rail .checkItem{padding:5px 0;border-color:#ffffff10}
+.rail #blockers summary{font-size:11px;padding:4px 0}
+@media(max-width:400px){.rail #botConfig{padding:9px}#modeOptions button{padding:8px 5px}.configTitle>div{font-size:15px}}

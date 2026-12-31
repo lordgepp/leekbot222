@@ -23,9 +23,15 @@ splice('function snapshot(){','function option(',`function snapshot(){
 connected=true
 socket('business',labels.map(k=>'candle'+k))
 `)
-splice('<details id=labInfo>', '</details></div>\n<div id=setupPane>', '<details id=labInfo><summary>Strategy comparison</summary><div id=learn>See the Strategy lab below Trade history.</div>')
-splice('<div class=line><span>Risk cap','<div class=line><span>Entry</span>',`<small id=limitNote></small>
-<div id=modeOptions></div><form id=limitForm><button type=submit>Apply to next trades</button><small id=modeStatus role=status></small></form>`)
+splice('<div id=botConfig>', '<form id=capitalForm>',`<div id=botConfig>
+<div class="row configTitle"><div><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M1 5h4m5 0h9M1 15h9m5 0h4"/><circle cx="7.5" cy="5" r="2.5"/><circle cx="12.5" cy="15" r="2.5"/></svg>Bot settings</div><button id=pause disabled>Pause bot</button><button id=unlock>Owner sign in ↗</button></div>
+<div class="row modeLegend"><span>Next trade · 50×</span><b id=limitNote></b></div>
+<div id=modeOptions></div><form id=limitForm><button type=submit>Apply to next trades</button><small id=modeStatus role=status></small></form>
+<div id=modeSummary></div>
+<div class="row modeLinks"><button id=compare>Strategy lab ↗</button><span id=learn hidden></span><span id=modeLock>View only</span></div>
+<details id=funds><summary>Account capital</summary>`)
+splice('<button id=pause disabled>Pause bot</button></div><details id=labInfo>', '<div id=setupPane>', '</div>\n')
+html=html.replace('Starting USDT · bot only','Total capital contributed · USDT').replace('Why no entry?','Decision details').replace('◎ LEEKBOT SETUP','LEEKBOT SETUP')
 splice('This demo stores balances','<details><summary>How fills','The shared engine runs independently while hosting is available. Local demo accounts remain separate. ')
 splice(' const matches=f.filter',' const stats=closed',` const slot=now+1
  const trends=[3,5,15,30,60].map(minutes=>{
@@ -41,7 +47,7 @@ html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
  .replace("line('Liq. estimate',fmt(p.liq))","line('Liquidation',p.model==='stop-only'?'Excluded in simulation':fmt(p.liq))")
  .replace('3R minimum target','First target')
  .replace('1.0× pace · 0.4% stop','1.0× pace · 5/5 trends')
- .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. The EMA direction tolerates up to 0.15% against VWAP. Three-bar momentum and patterns are context only. Re-entry requires a new quote while flat. Core closes 75% of the position at +75% net margin return, then moves the stop to entry and targets +300% on the remaining 25%. The initial stop is −100% of initial margin. Primary modes use a −100% initial stop. Stop research and AG vary this threshold. This hypothetical test excludes liquidation except for research accounts T and U.')
+ .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. The EMA direction tolerates up to 0.15% against VWAP. Three-bar momentum and patterns are context only. Re-entry requires a new quote while flat. Core closes 75% of the position at +75% net margin return, then moves the stop to entry and targets +300% on the remaining 25%. Base stops on margin are Core −100%, Fast −125%, Max −150%. Stop research and AG vary this threshold. This hypothetical test excludes liquidation except for research accounts T and U.')
  .replace('trend and patterns are context only','five closed trends required')
  .replace('Auto · both sides · 1.0× trigger','Auto · 5 aligned trends + 1.0× pace')
  .replaceAll('s?.lastDecision>=end+B','false').replaceAll('s.lastDecision<end+B','true')
@@ -50,7 +56,7 @@ html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
  .replace('if(!chosen)reasons', "if(chosen&&!s?.position&&trends.some(z=>z.d!==chosen))reasons.push(direction(chosen)+' needs matching trends on '+trends.filter(z=>z.d!==chosen).map(z=>z.minutes===60?'1h':z.minutes+'m').join(', ')+'.');if(!chosen)reasons")
  .replace("'Stop '+fmt(stop)", "proposed?'Stop '+fmt(proposed.stop):'Blocked'")
  .replace(" const decision=s?.lastDecision",` const preview=s?.position||proposed
- $('setupRisk').innerHTML+=item('−100% initial stop','No liquidation',null,'Hypothetical paper test. Compare isolated margin in Entry & exit tests.')
+ $('setupRisk').innerHTML+=item('Initial stop','−'+fmt(100*(preview?.netStop??s?.limits?.stopMultiple??1),0)+'%',null,'Paper stop on margin. Liquidation excluded. Fast and Max can lose more than the margin.')
  if(preview?.partialReturn)$('setupRisk').innerHTML+='<div class=ruleNote>'+(preview.first?'25% running · +300% target · stop at entry':'Core · −100% stop · close 75% at +75% · 25% to +300%. Stop-only simulation.')+'</div>'
  const decision=s?.lastDecision`)
 html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
@@ -78,7 +84,7 @@ html=html.replace('LOCAL PAPER DEMO','SHARED PAPER · 50×')
  .replaceAll("line('Size',fmt(x.size)+' ZEC')", "line('Size at entry · USD est.',usdSize(x.size,x.e))+line('Initial margin',usdSize(x.margin,1))")
  .replace("line('Original stop',fmt(x.initialStop))","line('Exit model',x.liq?'Liquidation enabled':x.model==='stop-only'?'Paper stop only':'Legacy')+(x.liq?line('Liquidation estimate',fmt(x.liq)):'')+line('Original stop',fmt(x.initialStop))")
  .replace("line('Original stop',fmt(x.initialStop))","line('Entry mode / planned loss',x.mode?x.mode+' · '+fmt(x.plannedLoss)+' USDT':'Legacy sizing')+line('Original stop',fmt(x.initialStop))")
- .replace('Planned risk is capped at 5 USDT or 1% of balance, whichever is less. Daily halt at 30 USDT of gross losses or three consecutive losses, resetting at UTC midnight.', 'Core allocates a fixed 100 USDT margin budget. Fast and Max allocate 3.5% and 5% of balance. Margin is not a loss target. Core rounds down to 0.04 ZEC increments for exact quarter exits. Other modes use 0.01 ZEC. Daily losses are recorded without a cap.')
+ .replace('Planned risk is capped at 5 USDT or 1% of balance, whichever is less. Daily halt at 30 USDT of gross losses or three consecutive losses, resetting at UTC midnight.', 'Core, Fast and Max allocate 2%, 3.5% and 5% of balance. Margin is not a loss target. Core rounds down to 0.04 ZEC increments for exact quarter exits. Other modes use 0.01 ZEC. Daily losses are recorded without a cap.')
  .replace("item('Bot enabled',s?", "item('Paper mode',s?.limits?.name||'—',null)+item('Bot enabled',s?")
  .replace("s.paused?'Paused':failed", "s.paused?'Paused':failed")
  .replace("state.paused?'Paused':failed", "state.paused?'Paused':failed")

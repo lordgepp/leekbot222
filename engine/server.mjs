@@ -1,7 +1,7 @@
 import http from 'node:http'
 import {storage,restore} from './db.mjs'
 import {Feed,bars} from './market.mjs'
-import {step,control,ids,version,presets} from './core.mjs'
+import {refillDecember,step,control,ids,version,presets} from './core.mjs'
 import {stopIds,trendIds,trendRule} from './experiments.mjs'
 import {metrics,names} from './study.mjs'
 const env=process.env
@@ -111,11 +111,13 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
    const restored=await restore(rpc)
    ;({state,history,rev}=restored)
    feed=makeFeed(tick);feed.cursors={...state.cursors};feed.audit=()=>rpc('archive')
+   const deposits=refillDecember(state,history,Date.now())
    refresh()
    if(state.version!==version){
-    await persist([{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from:state.version,to:version}}])
+    const from=state.version
     for(const lab of [state.study,state.trial,state.entryStudy,state.stopStudy,state.trendStudy])if(lab){lab.cut=Date.now();lab.challenger=null}
     state.version=version
+    await persist([...deposits,{id:crypto.randomUUID(),type:'version',k:'P',t:Date.now(),value:{from,to:version}}])
    }
    const v=state.accounts.P.position
    if(v?.vector)similar=await rpc('similar',{before:v.opened,vector:v.vector})

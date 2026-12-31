@@ -1,8 +1,22 @@
 import {initial,liveSignal,feature,patterns,candles,execute,manual} from '../worker/index.js'
 import {names,vector,walk,rollback} from './study.mjs'
 import {trendFeature,trendRule,trendIds,stopIds,entryIds,entryFilter,trialIds,pressure,facts,filter} from './experiments.mjs'
-export const version='pace-2.6.0'
-export const presets=[{name:'Core',fixedMargin:100},{name:'Fast',marginPct:3.5},{name:'Max',marginPct:5}]
+export const version='pace-2.7.0'
+export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
+// One authorized cash adjustment on the original shared ledger only.
+// The revision write persists the receipt, cash and journal together.
+export function refillDecember(state,history,t){
+ const s=state.accounts.P,p=s.position,trade='8fd193e9-8f4d-4736-b8bc-35b3f7f34554'
+ if(s.dec31Receipt||state.version!=='pace-2.6.0'||(p?.id!==trade&&!history.P.some(x=>x.id===trade)))return []
+ const before=s.balance+(p?p.gross-p.fees+(p.funding||0):0),amount=2000-before
+ if(!(amount>0&&Number.isFinite(amount)))return []
+ s.balance+=amount;s.startingBalance+=amount;s.customCapital=true
+ s.dec31Receipt={before,amount,after:2000,t}
+ log(s,t,'Paper deposit','+'+amount.toFixed(2)+' USDT · P&L preserved')
+ const out=[]
+ event(out,'P',t,'deposit',s.dec31Receipt)
+ return out
+}
 export function configure(state,mode,t){
  const preset=presets.find(x=>x.name===mode)
  if(!preset)return false

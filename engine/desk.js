@@ -2,7 +2,7 @@ let ownerToken='',tabIndex=0,accountIndex=0,month=new Date().toISOString().slice
 document.body.classList.add('viewer')
 const bearer=()=>({authorization:'Bearer '+ownerToken,'content-type':'application/json'})
 function logout(){
- ownerToken='';document.body.classList.add('viewer');$('login').textContent='Owner sign in';$('setupBtn').click()
+ ownerToken='';shownMode='';document.body.classList.add('viewer');$('login').textContent='Owner sign in';$('setupBtn').click()
 }
 $('login').onclick=()=>{if(ownerToken){logout();$('authNote').textContent='Signed out'}else $('access').hidden=!$('access').hidden}
 $('authBox').onsubmit=async e=>{
@@ -35,15 +35,22 @@ function showModes(s){
  const l=s.limits
  if(!(l?.fixedMargin||l?.marginPct)||!s.presets)return
  if(shownMode!==l.name){chosenMode=shownMode=l.name}
- $('limitNote').textContent=l.name+' · '+(l.fixedMargin?l.fixedMargin+' USDT fixed':l.marginPct+'%')+' margin · '+(s.lossCount||0)+' losses today · No daily cap · −100% initial stop · Stop-only simulation'
- const key=[s.balance,l.name,!!ownerToken,chosenMode].join('-')
+ const cash=cashBalance(s)
+ $('limitNote').textContent=l.name+' active'
+ const key=[cash,l.name,!!ownerToken,chosenMode,s.position?.id,l.stopMultiple].join('-')
  if($('modeOptions').dataset.key===key)return
  $('modeOptions').dataset.key=key
- $('modeOptions').innerHTML='<small>Approx. USDT per new trade · 50×</small><div>'+s.presets.map(m=>{
-  const margin=m.fixedMargin??s.balance*m.marginPct/100
-  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+' · '+(m.fixedMargin?'Fixed':m.marginPct+'%')+'</b><span>'+fmt(margin)+' margin</span></button>'
- }).join('')+'</div><small>Core uses a fixed 100 USDT budget. Fast and Max scale with balance. Size rounds down in 0.04 ZEC increments for Core and 0.01 ZEC otherwise. Applies to all automated paper accounts. Existing positions keep their size.</small>'
+ $('modeOptions').innerHTML='<div>'+s.presets.map(m=>{
+  const margin=m.fixedMargin??cash*m.marginPct/100
+  return '<button type=button data-mode="'+m.name+'" aria-pressed="'+(chosenMode===m.name)+'" '+(!ownerToken?'disabled':'')+'><b>'+m.name+'</b><strong>$'+fmt(margin)+'</strong><span>'+(m.fixedMargin?'Fixed':m.marginPct+'%')+'</span><em>SL −'+(m.stopMultiple??1)*100+'%</em></button>'
+ }).join('')+'</div>'
+ const m=s.presets.find(x=>x.name===chosenMode)||l
+ const budget=m.fixedMargin??cash*m.marginPct/100
+ $('modeSummary').innerHTML='<div class=row><span>Planned loss at stop</span><b>≈ $'+fmt(budget*(m.stopMultiple??1))+'</b></div><small>Margin scales with cash. Fills round down to trade lots. '+(s.position?'Open trade keeps its original settings.':'Stops above 100% use extra cash.')+'</small>'
+ $('limitForm').querySelector('button').disabled=chosenMode===l.name
 }
+$('compare').onclick=()=>{buttons[0].click();$('research').scrollIntoView({block:'start',behavior:'smooth'})}
+$('unlock').onclick=()=>{if($('access').hidden)$('login').click();$('access').scrollIntoView({block:'center'});$('authBox').elements[0].focus()}
 $('modeOptions').onclick=e=>{
  const m=e.target.closest('button')?.dataset.mode
  if(!ownerToken||!m)return
@@ -125,7 +132,7 @@ function renderLab(){
   if(!lab||!base){box.textContent='Waiting for the stop tests';return}
   const y=group.find(r=>r.id==='Y'),atr=state.trends?.[2]?.atr,ref=state.quote?.last
   const preview=atr&&ref&&!state.error?Math.max(1,Math.min(1.5,100*atr/ref)):null
-  const ratio=r=>r.multiple??({N:1,V:1.25,W:1.5,X:2,Y:preview}[r.id])
+  const ratio=r=>r.multiple??({N:state.limits.stopMultiple??1,V:1.25,W:1.5,X:2,Y:preview}[r.id])
   const label={N:'Baseline',V:'Flexible',W:'Extended',X:'Wide',Y:'Adaptive'}
   box.innerHTML='<h4>Stop tests · '+dt(lab.started)+'</h4><p>Y · Adaptive '+(y?.side?'at entry':'preview')+' · ATR(14) '+fmt(y?.atr??atr)+' USDT · '+(ratio(y)?'−'+fmt(100*ratio(y),1)+'%':'Pending')+'</p>'+
    '<table><thead><tr><th>Account</th><th>Initial stop</th><th>Open</th><th>Stop price</th><th>Extra USDT</th><th>Closed</th><th>Net</th><th>vs N</th><th>Win %</th><th>Max DD</th><th>Gaps</th></tr></thead><tbody>'+
@@ -139,7 +146,7 @@ function renderLab(){
   const group=rows.filter(r=>'NOQRSTU'.includes(r.id)),base=group.find(r=>r.id==='N'),lab=state.entryStudy
   if(!lab||!base){box.textContent='Waiting for the comparison accounts';return}
   const rule={N:'Current primary rules with fresh capital',O:'Touch and reclaim the prior 3m EMA8 within half an ATR',Q:'Sweep the prior ten 3m bars and close back inside the level',R:'Block a losing zone ±0.3% for two hours unless a fresh 10-bar breakout confirms',S:'Hold the entire position until an opposite closed 15m trend or initial stop',T:'Isolated estimate · 0.4% maintenance + 0.05% close fee',U:'Prior simulator · 0.95% adverse mark move'}
-  box.innerHTML='<h4>Matched forward test · '+dt(lab.started)+'</h4><p>2,000 USDT each · closed trades only · N mirrors LeekBot. N through S ignore liquidation to test the −100% stop. T and U can liquidate first.</p>'+
+  box.innerHTML='<h4>Matched forward test · '+dt(lab.started)+'</h4><p>2,000 USDT each · closed trades only · N mirrors LeekBot. N through S use the selected mode’s stop without liquidation. T and U can liquidate first.</p>'+
    '<table><thead><tr><th>Strategy</th><th>Open</th><th>Closed</th><th>Win %</th><th>Net</th><th>vs N</th><th>Drawdown</th><th>Gaps</th></tr></thead><tbody>'+
    group.map(r=>'<tr>'+[r.id+' · '+r.name,r.position?direction(r.position):'Flat',r.n,r.n?fmt(r.win*100,1):'—',r.n?money(r.net):'—',r!==base&&r.n&&base.n?money(r.net-base.net):'—',r.n?fmt(r.dd*100,1)+'%':'—',r.gaps].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
    '<p>'+(lab.challenger?'Validating '+lab.challenger+' on 30 future closes per account':'Training · 60 clean closes per account')+' · research only</p>'+
