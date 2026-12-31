@@ -78,7 +78,7 @@ export function plan(s,q,budget,mode=null){
  if(size<.01)return null
  const target=r=>{
   const price=(e*(d+fee)+r)/((d-fee)*(1-d*slip))
-  return core?price:(d>0?Math.ceil:Math.floor)(100*price)/100
+  return core||s.full3R?price:(d>0?Math.ceil:Math.floor)(100*price)/100
  }
  // Public ZEC tier 1 snapshot, 2026-12-30. 1 contract = 0.01 ZEC.
  const isolated=s.arm==='T'||s.arm==='MJ',legacy=s.arm==='U'
@@ -92,8 +92,9 @@ export function plan(s,q,budget,mode=null){
  const multiple=adaptive?Math.min(1.5,Math.max(1,2*s.stopATR*50/e)):({V:1.25,W:1.5,X:2}[s.arm]??mode?.stopMultiple??1)
  const risk=mode?multiple*e/50:loss
  const reserve=mode?(multiple-1)*size*e/50:0
- const reward=core ? .75*e/50:Math.max(3*loss,e/50)
- return {model,mmr,reserve,stopATR:adaptive?s.stopATR:null,holdTrend:s.arm==='S',marginBudget,plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:mode?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:mode?multiple:null,partialReturn:core ? .75:null,liq:boundary,size,left:size,tp:target(reward),runner:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
+ const full3R=!!(mode&&s.full3R)
+ const reward=full3R?3*risk:core ? .75*e/50:Math.max(3*loss,e/50)
+ return {model,mmr,reserve,stopATR:adaptive?s.stopATR:null,holdTrend:s.arm==='S',marginBudget,plannedLoss:size*risk,mode:mode?.name,entryBalance:mode?.balance,d,e,stop:mode?(e*(d+fee)-risk)/((d-fee)*(1-d*slip)):stop,netStop:mode?multiple:null,full3R,partialReturn:full3R?null:core ? .75:null,liq:boundary,size,left:size,tp:target(reward),runner:full3R?null:target(Math.max(.06*e,1.5*reward)),margin:size*e/50,fees:e*size*fee,gross:0,setup:s.setup,opened:q.ts,first:false}
 }
 const startingBalance=2000
 function fund(){return {startingBalance,balance:startingBalance}}
@@ -224,6 +225,10 @@ export function execute(s,q,t,a){
    // Executable quote that would realize the net stop after both fees and settled funding.
    p.stop=(d*p.e*p.left+p.fees-p.gross-(p.funding||0)-p.netStop*p.margin)/((d-fee)*(1-d*slip)*p.left)
   }
+  if(p.full3R){
+   // Net 3R on the whole entry after paid fees, funding and modeled exit costs.
+   p.tp=(d*p.e*p.left+p.fees-p.gross-(p.funding||0)+3*p.plannedLoss)/((d-fee)*(1-d*slip)*p.left)
+  }
   if(p.partialReturn&&!p.exitRule){
    // Allocate pre-partial funding pro rata. Later settlements belong to the runner alone.
    const carried=p.fundingAtPartial??(p.funding||0)
@@ -240,7 +245,7 @@ export function execute(s,q,t,a){
   }
   const why=p.liq!=null&&(q.mark-p.liq)*d<=0?'Liquidation estimate':
    (trigger-p.stop)*d<=0?'Stop':p.structuralExit&&!(p.structuralExit==='Target'&&(trigger-p.runner)*d>=0)?p.structuralExit:p.holdTrend?(p.trendExit?'15m reversal':''):
-   p.exitRule?.fraction===1&&(trigger-p.tp)*d>=0?'Full target':
+   (p.full3R||p.exitRule?.fraction===1)&&(trigger-p.tp)*d>=0?'Full target':
    p.runner!=null&&(trigger-p.runner)*d>=0?'Runner':!p.first&&(trigger-p.tp)*d>=0?'Target':''
   if(why){
    const remain=why==='Target'?(p.exitRule?Math.floor(p.size*(1-p.exitRule.fraction)*100+1e-8)/100:p.partialReturn?p.size/4:Math.floor(p.size*25)/100):0

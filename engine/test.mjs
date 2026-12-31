@@ -40,13 +40,13 @@ await assert.rejects(rpc('claim'))
 const sample=input(t+1000,105,130)
 sample.settlements=[{rate:.001,at:t+500}]
 out=step(state,history,sample,t+1000)
-assert(state.accounts.P.position.first)
+assert(!state.accounts.P.position.first&&state.accounts.TP0.position.first)
 assert(state.accounts.P.position.funding<0)
 await save(out,other)
 out=step(state,history,input(t+2000,108,140),t+2000)
 await save(out,other)
 assert.equal(history.P.length,1)
-assert(history.P[0].net>0&&history.P[0].fills.length===2)
+assert(history.P[0].net>0&&history.P[0].fills.length===1)
 const near=await other('similar',{before:t+3000,vector:history.P[0].vector})
 assert.equal(near[0].id,uid)
 assert.equal((await other('similar',{before:t,vector:history.P[0].vector})).length,0)
@@ -222,13 +222,9 @@ for(const d of [-1,1]){
  tick(1,trade.tp-d*.001)
  assert(!trade.first)
  tick(2,trade.tp+d*.000001)
- assert(trade.first)
- assert.equal(trade.left,trade.size/4)
- assert.equal(trade.stop,trade.e)
- assert(Math.abs((trade.gross-trade.fees+trade.left*trade.e*.0005)/trade.margin-.5625)<.00001)
- tick(3,trade.runner+d*.000001)
- assert.equal(wins.P[0].why,'Runner')
- assert(Math.abs(wins.P[0].net/trade.margin-1.3125)<.00001)
+ assert.equal(wins.P[0].why,'Full target')
+ assert.equal(wins.P[0].fills.length,1)
+ assert(Math.abs(wins.P[0].net/trade.margin-3)<.00001)
  const edge=input(t+1000,100)
  edge.quote.bid=edge.quote.ask=p.e*(1-d*.006)
  step(model,ledger,edge,t+1000)
@@ -620,8 +616,8 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
   assert.equal(p.experiment,k)
  }
  assert(!lab.accounts.P.position.exitRule)
- assert.equal(lab.accounts.P.position.tp,lab.accounts.TP0.position.tp)
- assert.equal(lab.accounts.P.position.runner,lab.accounts.TP0.position.runner)
+ assert.equal(lab.accounts.P.position.tp,lab.accounts.TP5.position.tp)
+ assert.equal(lab.accounts.P.position.runner,null)
  if(process.env.TPVIEW)(await import('node:fs')).writeFileSync(process.env.TPVIEW,JSON.stringify(report(lab,h,names)))
  for(const m of presets)for(const d of [-1,1])for(const k of Object.keys(exits).slice(1)){
   const s={...initial(),limits:m}
@@ -691,10 +687,10 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
   step(model,h,feed32(t+ms,price),t+ms)
  }
  assert.equal(v.jobs[0].entries['ET1 0.10%'].delay,31000)
- assert(p.first)
- const x=structuredClone(p)
+ assert(!p.first&&model.accounts.TP0.position.first)
+ const x=structuredClone(model.accounts.TP0.position)
  track(x,{bid:102},t+32001)
- const expected=p.gross-p.fees+p.funding+p.left*(102*.9996*.9995-p.e)
+ const expected=x.gross-x.fees+x.funding+x.left*(102*.9996*.9995-x.e)
  assert(Math.abs(x.path32.net-expected)<1e-8)
  const restart=JSON.parse(JSON.stringify(model)),path=restart.accounts.P.position.path32
  assert.equal(path.peak,p.path32.peak)
@@ -717,4 +713,25 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert.equal(evidence(restart,h).tests[0].n,1)
  if(process.env.FORWARD_VIEW)(await import('node:fs')).writeFileSync(process.env.FORWARD_VIEW,JSON.stringify(report(restart,h,names)))
  console.log('V3.2 matched timing, depth, liquidation, retention, recovery, partial fills, weekly capital and pre-entry grading passed')
+}
+{
+ const {presets}=await import('./core.mjs')
+ const {execute,initial}=await import('../worker/index.js')
+ for(const m of presets)for(const d of [1,-1])for(const side of [1,-1]){
+  const s={...initial(),limits:m},q={ts:t,mt:t,bid:100,ask:100.01,last:100,mark:100}
+  execute(s,q,t,{arm:'P',full3R:true,d,live:true,end:start+900000,pace:1,threshold:1,gates:{'Verified inputs':true}})
+  const p=s.position
+  assert.equal(p.full3R,true)
+  assert.equal(p.runner,null)
+  assert.equal(p.partialReturn,null)
+  p.funding=-.081
+  const tick=(x,ms)=>execute(s,{ts:t+ms,mt:t+ms,bid:x,ask:x,last:x,mark:x},t+ms,null)
+  tick(p.e*(1+d*.019),1)
+  assert(!p.fills.length&&!p.first)
+  tick(side===1?p.tp:p.stop,2)
+  assert.equal(s.trades[0].why,side===1?'Full target':'Stop')
+  assert.equal(s.trades[0].fills.length,1)
+  assert(Math.abs(s.trades[0].net/p.plannedLoss-(side===1?3:-1))<1e-8)
+ }
+ console.log('Full 3R and 1R stop, long/short, all modes after fees, funding and slippage passed')
 }

@@ -57,7 +57,7 @@ function showModes(s){
  }).join('')+'</div>'
  const m=s.presets.find(x=>x.name===chosenMode)||l
  const budget=m.fixedMargin??cash*m.marginPct/100
- $('modeSummary').innerHTML='<div class=row><span>'+(chosenMode===l.name?'Next trade':'Preview · '+m.name)+' loss at stop</span><b>≈ $'+fmt(budget*(m.stopMultiple??1))+'</b></div><small>Budget updates with cash at entry. Size rounds down to whole lots. '+(s.position?'Open trade keeps its original settings.':'Stops above 100% use extra cash.')+'</small>'
+ $('modeSummary').innerHTML='<div class=row><span>'+(chosenMode===l.name?'Next trade':'Preview · '+m.name)+' loss at stop</span><b>≈ $'+fmt(budget*(m.stopMultiple??1))+'</b></div><div class=row><span>Full target · +'+fmt(300*m.stopMultiple,0)+'%</span><b class=ok>≈ +$'+fmt(3*budget*m.stopMultiple)+'</b></div><small>Budget updates with cash at entry. Size rounds down to whole lots. '+(s.position?'Open trade keeps its original settings.':'Stops above 100% use extra cash.')+'</small>'
  $('limitForm').querySelector('button').disabled=chosenMode===l.name
 }
 $('compare').onclick=()=>{buttons[0].click();$('research').scrollIntoView({block:'start',behavior:'smooth'})}

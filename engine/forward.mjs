@@ -29,7 +29,7 @@ function summary(p){
  return {net:p.net,fees:p.fees,funding:p.funding,exit:p.exit,why:p.why,mae:p.mae,mfe:p.mfe,green:p.green,filled:p.size}
 }
 function fill(job,row,q,b,t,mode,scale=1,extra=0){
- const d=job.d,args={d,arm:'P',stop:px(q,d)*(1-d*.004)},limits={...mode,balance:job.capital}
+ const d=job.d,args={d,arm:'P',full3R:job.full3R,stop:px(q,d)*(1-d*.004)},limits={...mode,balance:job.capital}
  const size=plan(args,q,Infinity,limits)?.size
  if(!size||!b||Math.abs(t-q.ts)>3000||Math.abs(t-q.mt)>3000)return false
  const seen=(d>0?b.asks:b.bids)?.reduce((n,x)=>n+Math.floor(+x[1]*scale),0)
@@ -93,7 +93,7 @@ function runModel(r,j,q,b,t,rates){
 }
 export function begin(v,p,m,t,q,b,presets){
  if(v.jobs.length>=16){v.overflow++;return}
- const j={id:p.id,originalQuote:q,originalEntry:p.e,t,last:t,d:p.d,e:p.e,mode:p.mode,capital:p.entryBalance,stop:p.stop,tp:p.tp,atr:m?.atr,zone:p.thesis?.zone?.v,vw:m?.anchors?.daily?.v,
+ const j={id:p.id,full3R:!!p.full3R,originalQuote:q,originalEntry:p.e,t,last:t,d:p.d,e:p.e,mode:p.mode,capital:p.entryBalance,stop:p.stop,tp:p.tp,atr:m?.atr,zone:p.thesis?.zone?.v,vw:m?.anchors?.daily?.v,
  next:p.nextFunding,adverse:0,regime:p.context32?.structure,entries:{},models:{},trail:{},side:p.d}
  const hist=v.adapt[j.regime]||{}
  const best=Object.entries(hist).filter(([,a])=>a.opps>=30&&a.n>=15&&a.net>0).sort((a,b)=>b[1].net/b[1].opps-a[1].net/a[1].opps)[0]

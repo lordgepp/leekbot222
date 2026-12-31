@@ -7,7 +7,7 @@ import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
 import {exits,setExit,updateExit} from './exits.mjs'
 import {advance,begin} from './forward.mjs'
 import {track,newPath,lossScreens,init32,roll,grade,context32} from './evidence.mjs'
-export const version='pace-3.2.0'
+export const version='pace-3.3.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -205,7 +205,7 @@ export function step(state,history,packet,t){
  const micro=packet.micro,location=locate(micro,q.last)
  const lab=brain.structure??={started:t,triggers:{},skipped:{}}
  lab.market=micro;lab.location=location;lab.checks={}
- lab.preview=a?.d?thesis({...a,arm:'P'},primary,q,t,micro,location):null
+ lab.preview=a?.d?thesis({...a,arm:'P',full3R:true},primary,q,t,micro,location):null
  if(lab.preview)lab.preview.memory=similar(history.P,lab.preview,primary.limits.name)
  const researchEvent=(type,value)=>event(out,'P',t,type,value)
  if(!brain.forward){
@@ -290,7 +290,7 @@ export function step(state,history,packet,t){
   const decision=(k==='AD'||k==='AG')?entryFilter('O',a,packet,t,history[k]):entryIds.includes(k)?entryFilter(k,a,packet,t,history[k]):trialIds.includes(k)?filter(k,a,info,history[k].at(-1),history.P,t):null
   if(decision?.reason){miss(out,k,s,t,decision.reason,a.pace,decision);continue}
   const side=pick?.d??a.d,aligned=side===a.d?ctx.aligned:ctx.f.filter(w=>w?.d===side).length
-  const signal={...a,d:side,setup:pick?arms[pick.type]:a.setup,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned,gates:{[pick?'Research trigger':'Required closed trends']:pick?true:!rule.reason,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!side}}
+  const signal={...a,full3R:k==='P',d:side,setup:pick?arms[pick.type]:a.setup,slotEnd:q.ts,arm:k,stopATR:state.trends[2].atr,threshold,f:ctx.f,aligned,gates:{[pick?'Research trigger':'Required closed trends']:pick?true:!rule.reason,'Verified inputs':true,'Volume pace':a.pace>=threshold,'Side available':!!side}}
   const original=k==='P'?lab.preview:thesis(signal,s,q,t,micro,location,pick)
   if(pick&&original){
    original.memory=similar(history[k],original,s.limits.name)

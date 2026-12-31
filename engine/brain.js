@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly','3R calculator']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -111,12 +111,41 @@
   a.download='LeekBot-weekly.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data.v32.weeks,null,2)],{type:'application/json'}))
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  })
+ let daily3=4,prob3=35
+ function weekly3R(){
+  const rates=[.02,.035*1.25,.05*1.5],labels=['Core','Fast','Max'],n=daily3*7,p=prob3/100
+  const ending=(r,w)=>2000*(1+3*r)**w*(1-r)**(n-w)
+  const money=z=>(z<0?'−':'')+'$'+fmt(Math.abs(z),2)
+  const select=(id,label,xs,val)=>'<label>'+label+' <select id="'+id+'">'+xs.map(x=>'<option '+(x===val?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+  const mean=(r,count)=>2000*(1+r*(4*p-1))**count
+  const outcomes=Array.from({length:n+1},(_,w)=>{
+   let ways=1
+   for(let i=1;i<=w;i++)ways*=(n+1-i)/i
+   return {w,chance:ways*p**w*(1-p)**(n-w)}
+  })
+  return title('Full 3R · seven-day scenarios')+'<div class=filters32>'+select('daily3','Closes / day',[2,3,4,5,6],daily3)+select('prob3','Assumed win rate %',Array.from({length:101},(_,i)=>i),prob3)+'</div>'+
+   '<p>2,000 USDT start · '+n+' trades. Each win earns three times the planned loss. Risk scales with balance. Assumes independent trades, exact net fills and no liquidation, gaps or lot rounding. No forecast or live performance.</p>'+
+   tbl('Mode|Risk|Mean P&L|Mean balance|Wins to profit|Chance of profit|Median balance',rates.map((r,i)=>{
+    const wins=outcomes.filter(x=>ending(r,x.w)>2000)
+    let cum=0
+    const mid=outcomes.find(x=>(cum+=x.chance)>=.5)
+    return [labels[i],fmt(100*r,3)+'%',money(mean(r,n)-2000),money(mean(r,n)),wins[0].w+' / '+n,pc(wins.reduce((s,x)=>s+x.chance,0)),money(ending(r,mid.w))]
+   }))+title('Mean weekly P&L at '+prob3+'%')+tbl('Daily|Weekly|Core|Fast|Max',[2,3,4,5,6].map(d=>[d,d*7,...rates.map(r=>money(mean(r,7*d)-2000))]))+
+   title('Every possible finish · ending balances')+tbl('Wins|Losses|Hit rate|Probability|Core|Fast|Max',outcomes.map(x=>[x.w,n-x.w,pc(x.w/n),pc(x.chance),...rates.map(r=>money(ending(r,x.w)))]))
+ }
+ $('brainBody').addEventListener('change',e=>{
+  if(!['daily3','prob3'].includes(e.target.id))return
+  if(e.target.id==='daily3')daily3=+e.target.value
+  else prob3=+e.target.value
+  e.target.blur();draw()
+ })
  function draw(){
   const s=data
   if(!s||s.pending)return
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
-  if(index>=9)h=draw32(s,index)
+  if(index===16)h=weekly3R()
+  else if(index>=9)h=draw32(s,index)
   else if(index===0){
    h=cards([['Signal checks',s.decisions||0],['1× bars observed',s.signals||0],['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
    '<p>Live paper trading · '+esc(s.version)+' · '+esc(s.mode)+'. Compare take-profit experiments under TP lab. Quality scores run in shadow mode. Only validated entry filters can affect new trades.</p>'+
@@ -161,7 +190,7 @@
    const lab=s.exitLab
    h=title('Take-profit lab · research only')
    if(!lab)h+='<p>Waiting for the first evaluation.</p>'
-   else h+='<p>Started '+esc(dt(lab.started))+' · 2,000 paper USDT each. TP0 uses the original mode rules. Primary exits are unchanged. R is the planned loss at the initial stop.</p>'+
+   else h+='<p>Started '+esc(dt(lab.started))+' · 2,000 paper USDT each. TP0 uses the original mode rules. New primary entries use a full 3R exit. R is the planned loss at the initial stop.</p>'+
     tbl('Account|Exit plan|Position|Stop|Next target|Closed balance',lab.rows.map(r=>[r.k+' · '+r.name,r.rule,r.open?direction(r.open.side)+' · '+r.open.mode+(r.open.first?' runner':''):'Flat',num(r.open?.stop),r.open?.first&&r.open.target==null?'Trailing':num(r.open?.target),num(r.balance)]))+
     title('Matched entries vs TP0')+tbl('Plan|Matched|Mean lift in R|Clean closes|Net USDT|Mean USDT|Win rate|PF|Max DD|Partial|Runner exits|Excluded',lab.rows.map(r=>[r.name,r.matched,r.k==='TP0'?'Control':num(r.lift),r.n,num(r.net),num(r.mean),pc(r.win),num(r.pf),pc(r.dd),r.partial,r.runner,r.excluded]))+
     '<p>Matched trades share entry time, price, side, mode and filter. Results exclude gaps and unknown funding. Balances include all closes. Exits can change when the next entry is available.</p><p>TP1–4 and TP6 protect the remaining size at estimated break-even after costs. TP4 takes 25% with sustained initiative, 75% against it and 50% otherwise. Targets are returns on the margin of each portion. Quantities round to lots.</p>'
@@ -182,6 +211,7 @@
  const nav=$('brainNav')
  tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===0)
  b.onclick=()=>{index=i;[...nav.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));$('brainBody').innerHTML='';draw()};nav.append(b)})
+ if(location.hash==='#calculator3R'){nav.children[16].click();document.getElementById('brain').scrollIntoView()}
  $('brainLink').onclick=()=>$('brain').scrollIntoView({block:'start',behavior:'smooth'})
  async function loadBrain(){
   if(busy||document.hidden)return
