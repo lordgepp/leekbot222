@@ -592,7 +592,7 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
 
 {
  const {refill31}=await import('./core.mjs')
- const ledger=fresh(),a=ledger.accounts.P,h=emptyHistory()
+ const ledger=fresh(),a=ledger.accounts.P,h=emptyHistory();ledger.version='pace-3.1.0'
  a.balance=1901.9837081761614;a.startingBalance=2173.2647285588782
  h.P.push({id:'8fd193e9-8f4d-4736-b8bc-35b3f7f34554'})
  assert.equal(refill31(ledger,h,t).length,0)
@@ -663,4 +663,58 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  const row=exitReport(lab,h,metrics).rows[1]
  assert.equal(row.matched,1);assert.equal(row.lift,.5);assert.equal(row.excluded,1)
  console.log('TP research · six plans, three modes, both sides, funding, trailing stop, matched control and primary isolation passed')
+}
+{
+ const {track,newPath,init32,grade,weekly,roll,context32,evidence}=await import('./evidence.mjs')
+ const {liquidation,bookPrice,advance,begin}=await import('./forward.mjs')
+ const {presets}=await import('./core.mjs')
+ const {report}=await import('./report.mjs'),{names}=await import('./study.mjs')
+ const h=emptyHistory(),model=fresh()
+ const feed32=(time,price)=>{
+  const b=input(time,price,200)
+  b.depth={ts:time,bids:[[price,50000]],asks:[[price+.01,50000]]}
+  b.nextFunding=t+9e7
+  return b
+ }
+ const op=feed32(t,100)
+ step(model,h,op,t)
+ const p=model.accounts.P.position,v=model.brain.forward
+ assert(p&&p.path32&&p.quality32&&p.quality32.at===p.opened)
+ assert(p.quality32.coverage<100&&p.quality32.score<=p.quality32.coverage)
+ assert.equal(v.jobs.length,1)
+ assert.equal(Object.keys(v.jobs[0].models).length,45)
+ assert.equal(bookPrice(null,t,1,5),null);assert.equal(bookPrice(op.depth,t,1,600),null)
+ assert(liquidation(1,100,1,98,2,0,.004));assert(!liquidation(1,100,1,99,2,0,.004))
+ assert(liquidation(1,100,-1,102,2,0,.004));assert(!liquidation(1,100,-1,101,2,0,.004))
+ const frozen=JSON.stringify(p.quality32)
+ for(const [ms,price] of [[10000,100.1],[20000,100.15],[30000,100.13],[31000,99.83],[32000,102]]){
+  step(model,h,feed32(t+ms,price),t+ms)
+ }
+ assert.equal(v.jobs[0].entries['ET1 0.10%'].delay,31000)
+ assert(p.first)
+ const x=structuredClone(p)
+ track(x,{bid:102},t+32001)
+ const expected=p.gross-p.fees+p.funding+p.left*(102*.9996*.9995-p.e)
+ assert(Math.abs(x.path32.net-expected)<1e-8)
+ const restart=JSON.parse(JSON.stringify(model)),path=restart.accounts.P.position.path32
+ assert.equal(path.peak,p.path32.peak)
+ assert.equal(JSON.stringify(p.quality32),frozen)
+ step(restart,h,feed32(t+33000,85),t+33000)
+ assert.equal(h.P[0].path32.net,h.P[0].net)
+ assert.equal(h.P[0].path32.hits[10].below,t+33000)
+ assert(h.P[0].path32.capture<0)
+ assert.equal(restart.brain.forward.completed,1)
+ assert.equal(restart.brain.forward.timing['ET1 0.10% · 30s'].n,0)
+ assert.equal(restart.brain.forward.timing['ET1 0.10% · 60s'].n,1)
+ const control=restart.accounts.P
+ control.startingBalance+=500;control.balance+=500
+ const forward=restart.brain.forward
+ const w=weekly(forward,h,control,t+34000,0)
+ assert.equal(w.capitalChange,500);assert.equal(w.net,h.P[0].net)
+ assert.equal(w.closing,control.balance)
+ roll(forward,h,control,t+604800000,restart.brain,()=>{})
+ assert.equal(forward.weeks.length,1)
+ assert.equal(evidence(restart,h).tests[0].n,1)
+ if(process.env.FORWARD_VIEW)(await import('node:fs')).writeFileSync(process.env.FORWARD_VIEW,JSON.stringify(report(restart,h,names)))
+ console.log('V3.2 matched timing, depth, liquidation, retention, recovery, partial fills, weekly capital and pre-entry grading passed')
 }

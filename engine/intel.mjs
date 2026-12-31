@@ -19,7 +19,10 @@ export function frames(series){
   const a=[...rows.values()].sort((x,y)=>x[0]-y[0]).slice(-60).map(([t,o,h,l,c,v])=>({t:+t,o:+o,h:+h,l:+l,c:+c,v:+v}))
   if(a.length<26)continue
   const f=trendFeature(a),last=a.at(-1),w=a.slice(-26,-1)
-  out[k]={...f,slope:a.length>27&&f.atr?(f.fast-trendFeature(a.slice(0,-2)).fast)/f.atr:null,bar:last,closed:true,strength:f.atr?(f.fast-f.slow)/f.atr:null,regime:classify(f,a),
+  const sample=a.slice(-45),range=sample.slice(-14).reduce((n,b)=>n+b.h-b.l,0)/14
+  const dist=sample.slice(13).map((_,i)=>sample.slice(i,i+14).reduce((n,b)=>n+b.h-b.l,0)/14)
+  const swing32=last.h>a.at(-2).h&&last.l>a.at(-2).l?'Higher':last.h<a.at(-2).h&&last.l<a.at(-2).l?'Lower':'Mixed'
+  out[k]={...f,atrPct:dist.filter(x=>x<=range).length/dist.length,swing32,slope:a.length>27&&f.atr?(f.fast-trendFeature(a.slice(0,-2)).fast)/f.atr:null,bar:last,closed:true,strength:f.atr?(f.fast-f.slow)/f.atr:null,regime:classify(f,a),
    support:Math.min(...w.map(x=>x.l)),resistance:Math.max(...w.map(x=>x.h))}
  }
  return out
@@ -50,7 +53,13 @@ export function neighbors(rows,v,t,mode,extra=[]){
   if(chosen.length===40)break
  }
  const valid=chosen.filter(x=>x.compatible),n=valid.length,rs=valid.map(x=>x.roe)
- return {raw:hits.length,clusters:chosen.length,strict:valid.filter(x=>x.dist<=.4).length,n,evidence:n>=30?'Descriptive':'Low evidence',
+ let path=1,peak=1,drawdown=0
+ for(const h of [...valid].sort((a,b)=>a.t-b.t)){
+  const r=rows.find(x=>x.id===h.id)
+  if(r?.entryBalance>0){path*=1+h.net/r.entryBalance;peak=Math.max(peak,path);drawdown=Math.max(drawdown,1-path/peak)}
+ }
+ const causes=Object.entries(Object.groupBy(valid.filter(h=>h.net<0),h=>h.why)).sort((a,b)=>b[1].length-a[1].length)
+ return {wins:valid.filter(h=>h.net>0).length,losses:valid.filter(h=>h.net<0).length,drawdown:n?drawdown:null,commonExit:causes[0]?.[0],distance:valid[0]?.dist,raw:hits.length,clusters:chosen.length,strict:valid.filter(x=>x.dist<=.4).length,n,evidence:n>=30?'Descriptive':'Low evidence',
   mean:avg(rs),win:avg(rs.map(x=>+(x>0))),winner:avg(rs.filter(x=>x>0)),loser:avg(rs.filter(x=>x<0)),
   mfe:avg(valid.map(x=>x.mfe)),mae:avg(valid.map(x=>x.mae)),range:n?[Math.min(...rs),Math.max(...rs)]:null,
   uncertainty:n?Math.min(1,Math.sqrt(Math.log(40)/(2*n))):null,examples:chosen.slice(0,5)}

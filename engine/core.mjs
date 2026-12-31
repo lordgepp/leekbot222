@@ -5,7 +5,9 @@ import {shadows,simulate} from './replay.mjs'
 import {assess,gate,gates,evolve,observe,review} from './intel.mjs'
 import {arms,choose,locate,manage,thesis,similar} from './structure.mjs'
 import {exits,setExit,updateExit} from './exits.mjs'
-export const version='pace-3.1.0'
+import {advance,begin} from './forward.mjs'
+import {track,newPath,lossScreens,init32,roll,grade,context32} from './evidence.mjs'
+export const version='pace-3.2.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.
@@ -125,6 +127,11 @@ export function step(state,history,packet,t){
  const brain=state.brain??={started:t,policy:'I0',timeline:[],follow:[]}
  const emit=(type,value)=>{
   event(out,'P',t,type,value)
+  if(brain.forward&&['promotion','rollback','evaluation'].includes(type)){
+   const updates=brain.forward.updates??=[]
+   updates.unshift({t,type,id:value.id||value.to,reason:value.reason,passed:value.result?.passed})
+   updates.length=Math.min(updates.length,80)
+  }
   brain.timeline.unshift({t,type,value:type==='counterfactual'?{id:value.id,completed:value.results.length}:value})
   if(type==='missed')brain.lastMiss=value
   if(type==='counterfactual')brain.lastScenario=value
@@ -200,12 +207,23 @@ export function step(state,history,packet,t){
  lab.market=micro;lab.location=location;lab.checks={}
  lab.preview=a?.d?thesis({...a,arm:'P'},primary,q,t,micro,location):null
  if(lab.preview)lab.preview.memory=similar(history.P,lab.preview,primary.limits.name)
+ const researchEvent=(type,value)=>event(out,'P',t,type,value)
+ if(!brain.forward){
+  brain.forward=init32(t,primary)
+  brain.forward.missed=brain.misses||0
+  researchEvent('study-start',{version,t})
+ }
+ const study32=brain.forward
+ roll(study32,history,primary,t,brain,researchEvent)
+ study32.current=context32(study32,packet,t)
+ study32.grade=grade(a,x,micro,location,lab.preview,study32.current,q,t,primary.limits)
+ advance(study32,t,q,packet.depth,packet,location,state.trends,presets,researchEvent)
  brain.current=x
  if(x){
   brain.decisions=(brain.decisions||0)+1
   if(brain.lastSignal!==a.end&&a.pace>=1&&a.d){
    brain.lastSignal=a.end;brain.signals=(brain.signals||0)+1
-   event(out,'P',t,'candidate',{thesis:lab.preview,micro,intel:x,quote:q,live:packet.live,flow,oi:packet.oi??null,frames:packet.frames})
+   event(out,'P',t,'candidate',{quality32:study32.grade,context32:study32.current,thesis:lab.preview,micro,intel:x,quote:q,live:packet.live,flow,oi:packet.oi??null,frames:packet.frames})
   }
  }
  brain.openArms=Object.keys(gates).filter(k=>state.accounts[k]?.position)
@@ -229,11 +247,13 @@ export function step(state,history,packet,t){
   if(p?.holdTrend)p.trendExit=state.trends[2].d===-p.d
   manage(p,micro,location,q,t)
   if(p?.exitRule)updateExit(p,q,location?.sustained)
+  track(p,q,t)
   execute(s,q,t,null)
   if(p){
    if(p.fills.length!==old)event(out,k,t,'fill',{id:p.id,...p.fills.at(-1)})
    if(!s.position){
     const r=s.trades[0]
+    track(r,q,t,r.net)
     r.duration=t-r.opened;r.quality=r.gap?'gap':r.fundingUnknown?'funding pending':'sampled'
     const analysis=review(r,history[k])
     history[k].push(r);event(out,k,t,'close',r);closed=true
@@ -278,6 +298,7 @@ export function step(state,history,packet,t){
     ['MG','MD','MR','MF','MC','MP','MS','MX','MJ'].includes(k)&&!original.viable?'Target below round-trip cost':null
    if(block){miss(out,k,s,t,block,a.pace,original);continue}
   }
+  const quality32=k==='P'?study32.grade:grade(signal,x,micro,location,original,study32.current,q,t,s.limits)
   execute(s,q,t,signal)
   if(!s.position){miss(out,k,s,t,s.reason||'Execution blocked',a.pace);continue}
   if(exits[k])setExit(s.position,k)
@@ -290,8 +311,12 @@ export function step(state,history,packet,t){
   s.position.observationId=out.find(e=>e.type==='observation').id
   s.position.intel=structuredClone(intel)
   Object.assign(s.position,{id:crypto.randomUUID(),version,trendRule:pick?{research:pick.type,threshold}:rule,decision,account:k,leverage:50,vector:side===a.d?v:vector(signal,market),market,alignment:aligned,funding:0,nextFunding:packet.nextFunding,mfe:0,mae:0,observedAt:t})
+  Object.assign(s.position,{quality32,context32:study32.current,path32:newPath()})
+  track(s.position,q,t)
   s.missed=null
   if(k==='P'){
+   s.position.screens32=lossScreens(history.P,s.position)
+   begin(study32,s.position,micro,t,q,packet.depth,presets)
    const jobs=brain.shadows??=[]
    if(jobs.length<16)jobs.push(shadows(s.position))
    else emit('coverage',{reason:'Alternative exit queue full'})
@@ -320,7 +345,11 @@ export function control(state,action,payload,t){
  else if(action==='capital'){
   const n=payload.amount
   if(s.position||!Number.isFinite(n)||n<1||n>1e8||s.balance+n-s.startingBalance<=0)rejected='Change capital while flat and cover prior losses'
-  else{s.balance+=n-s.startingBalance;s.startingBalance=n;s.customCapital=true}
+  else{
+   const f=state.brain?.forward,delta=n-s.startingBalance
+   if(f){f.deposits=(f.deposits||0)+Math.max(0,delta);f.withdrawals=(f.withdrawals||0)+Math.max(0,-delta)}
+   s.balance+=delta;s.startingBalance=n;s.customCapital=true
+  }
  }else if(action==='limits'){
   if(payload.mode===s.limits.name)rejected='Mode already active'
   else if(!configure(state,payload.mode,t))rejected='Choose Core, Fast or Max'

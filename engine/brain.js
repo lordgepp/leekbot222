@@ -1,5 +1,5 @@
 ;(()=>{
- const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab']
+ const tabs=['Overview','Live decision','Memory bank','Mistake journal','Missed moves','Evolution','Timeline','Performance','TP lab','Quality','Profit retention','Entry timing','Regimes','Execution','Learning journal','Weekly']
  let index=0,data,busy=false
  const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const num=x=>Number.isFinite(x)?fmt(x):'—',pc=x=>Number.isFinite(x)?fmt(100*x,1)+'%':'—'
@@ -49,12 +49,75 @@
    '<p>¹ At least one day in the denominator. ² Favorable share of observed range. ³ Net captured vs peak gross opportunity. Unmatched wins count profitable I0 entries without a same-time entry. They may overlap another position.</p>'+
    title('Regime · location · mode')+scores(tests.flatMap(r=>r.split.map(z=>({...z,name:r.id+' · '+z.name}))))
  }
+ const filters={}
+ const ratio=(a,b)=>b?a/b:null
+ function choose32(key,items){
+  return '<label>'+key+' <select data-f="'+key+'"><option value="">All</option>'+[...new Set(items)].map(x=>'<option '+(filters[key]===String(x)?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>'
+ }
+ function matrix(v){
+  const a=v.records
+  const form=['Strategy','Mode','Side','Regime','Version'].map((k,i)=>choose32(k,a.map(r=>i===2?direction(r[i]):r[i]))).join('')+choose32('Aligned',['3m','5m','15m','30m','1H','4H','1Dutc','1Wutc'])+['From','Through'].map(k=>'<label>'+k+' UTC <input type=date data-f="'+k+'" value="'+(filters[k]||'')+'"></label>').join('')
+  const groups=new Map()
+  for(const r of a){
+   if(['Strategy','Mode','Side','Regime','Version'].some((k,i)=>filters[k]&&filters[k]!==String(i===2?direction(r[i]):r[i])))continue
+   if(filters.Aligned&&r[10][filters.Aligned]!==r[2]||filters.From&&r[5]<Date.parse(filters.From)||filters.Through&&r[5]>=Date.parse(filters.Through)+86400000)continue
+   const key=r[0]+' · '+v.labels[r[0]]+' / '+r[3]+' / '+r[1]
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(r)
+  }
+  const grid=[...groups].map(([key,list])=>{
+   let n=list.length,w=0,l=0,up=0,down=0,peak=1,eq=1,dd=0
+   for(const r of list){
+    if(r[6]>0){w++;up+=r[6]}else if(r[6]<0){l++;down-=r[6]}
+    eq*=1+r[6]/r[11];peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak)
+   }
+   const mean=i=>list.reduce((a,r)=>a+r[i],0)/n
+   return [key,n,pc(w/n),num(mean(6)),num(ratio(up,w)),num(ratio(-down,l)),num(ratio(up,down)),pc(dd),pc(mean(7)),pc(mean(8)),num(mean(9)/60000),n<30?'Sparse':'Descriptive']
+  })
+  return title('Regime performance')+'<p>Shadow selection · '+(v.recommendation?esc(v.recommendation.id)+' · '+v.recommendation.n+' separated observations · holdout mean '+num(v.recommendation.mean)+' USDT':'Waiting for 30 separated observations per strategy with positive results in both halves.')+'</p>'+'<div class=filters32>'+form+'</div><p>Clean forward closes · up to 150 per strategy and 1,500 overall. Timeframe filter requires alignment at entry. Green means positive average net.</p><div class=matrix32>'+tbl('Strategy / regime / mode|N|Wins|Mean|Avg win|Avg loss|PF|DD|MFE|MAE|Min|Evidence',grid)+'</div>'
+ }
+ function graph(a){
+  const points=a.points.concat([[a.last,a.net]]),lo=Math.min(0,a.low),hi=Math.max(0,a.peak),y=x=>116-110*(x-lo)/(hi-lo||1)
+  return '<svg role="img" aria-label="Estimated net USDT from entry to latest observation" viewBox="0 0 620 125" width="100%"><path stroke="#8a7ea3" stroke-dasharray="5 4" d="M5 '+y(0)+'H615"/><polyline stroke="'+(a.net>=0?'#62edce':'#ff668c')+'" stroke-width="2.5" fill="none" points="'+points.map(([t,n])=>[5+610*(t-points[0][0])/(a.last-points[0][0]||1),y(n)].join(',')).join(' ')+'"/></svg><small>'+esc(dt(points[0][0]))+' → '+esc(dt(a.last))+' · sampled net USDT · dashed zero</small>'
+ }
+ function draw32(s,i){
+  const v=s.v32
+  if(!v)return '<p>Waiting for forward observations.</p>'
+  const g=v.grade,m=s.current?.memory,c=v.context,j=v.journey
+  const note='<p>Research only · '+v.active+' paired studies running · '+v.completed+' finished · '+v.gaps+' gaps · '+v.overflow+' skipped at capacity. Studies settle together within 24h.</p>'
+  const table=rows=>tbl('Method|N|Net|Mean|Win rate|Liquidations|Earlier than stop model|Partial entries|Fees|Funding|Slippage|Unknown',rows.map(([k,a])=>[k,a.n,num(a.net),num(ratio(a.net,a.n)),pc(ratio(a.wins,a.n)),a.liq,a.survivals||0,a.partialFills||0,num(a.fees),num(a.funding),num(a.slip),a.unknown]))
+  if(i===9)return title('Live quality · experimental')+cards([['Grade',g?.grade],['Points',g?.score],['Coverage',g?g.coverage+'%':'—'],['Setup',s.current?.source],['Direction',c?.bias],['Volatility',c?.vol],['Structure',c?.structure],['Flow',c?.flow]])+
+   '<p>'+esc(s.reason)+'. Missing factors earn zero. Grades are research scores, not win probabilities.</p>'+
+   tbl('Factor|Points|Available|Evidence',(g?.factors||[]).map(([k,p,w])=>[k,p,w,p==null?'Missing':p/w>=.7?'Supports':p/w<.4?'Weak':'Mixed']))+
+   title('Similar primary outcomes')+cards([['Independent clusters',m?.n],['Wins / losses',m?m.wins+' / '+m.losses:'—'],['Mean return',pc(m?.mean)],['Drawdown',pc(m?.drawdown)],['Closest distance',num(m?.distance)],['Common loss exit',m?.commonExit]])+
+   title('Minimum grade · replay of actual forward entries')+tbl('Min|Trades|Win|Net|Mean|Per opportunity|PF|DD|Missed wins|Capture',v.tests.map(r=>[r.k,r.n,pc(r.win),num(r.net),num(r.mean),num(r.per),num(r.pf),pc(r.dd),r.missed,pc(r.capture)]))+title('Observed grade outcomes')+scores(v.calibration)
+  if(i===10)return title('Profit retention · primary')+(j?'<p>'+esc(j.id)+' · '+(j.open?'Open':'Closed')+(j.gap?' · incomplete observations':'')+'</p>'+cards([['Peak net',num(j.peak)],['Peak return',pc(j.peakReturn)],['Net USDT',num(j.net)],['Surrendered',num(j.giveback)],['Captured',pc(j.capture)],['Worst retrace',num(j.worst)],['Runner',j.open?(j.first?'Active':'Pending'):'Closed'],['Stop',num(j.stop)],['ZEC left',num(j.left)],['Time to peak',num((j.peakAt-j.points[0][0])/1000)+'s']])+graph(j)+tbl('Milestone|First hit|Fell back below',Object.entries(j.hits).map(([k,x])=>[k+'%',dt(x.t),x.below?dt(x.below):'—'])):'<p>Waiting for the first primary entry tracked from inception.</p>')+title('Protective exits · matched primary opportunities')+note+tbl('Rule|Closed|Net|Average|Win rate|Unknown',Object.entries(v.trail).map(([k,a])=>[k,a.n,num(a.net),num(ratio(a.net,a.n)),pc(ratio(a.wins,a.n)),a.unknown]))
+  if(i===11)return title('Entry timing · ZEC perpetual')+note+'<p>Expired signals contribute zero to returns per opportunity. Unknown samples stay separate. ET9 uses past trials when sufficient.</p>'+tbl('Method / expiry|Signals|Fills|Fill rate|Wait sec|Improved|Pre-entry MAE|Missed wins|Avoided losses|Mean / fill|Mean / signal|PF|DD USDT|Stops|MFE|MAE|First profit sec|Unknown',Object.entries(v.timing).map(([k,a])=>[k,a.opps,a.n,pc(ratio(a.n,a.opps)),num(a.delay/a.n/1000),pc(ratio(a.improve,a.n)),pc(ratio(a.pre,a.n)),a.miss,a.avoid,num(ratio(a.net,a.n)),num(ratio(a.net,a.opps)),num(ratio(a.positive,a.negative)),num(a.dd),a.stops,pc(ratio(a.mfe,a.n)),pc(ratio(a.mae,a.n)),num(a.green/a.profitable/1000),a.unknown]))
+  if(i===12)return matrix(v)
+  if(i===13)return title('Execution realism · estimates')+note+'<p>'+esc(v.spec.source)+' · observed '+esc(v.spec.asOf)+'. Linear USDT · cross collateral capped at twice initial margin or available capital. Mark checks and five levels of displayed liquidity. Unconfirmed fills excluded.</p>'+
+   title('Execution stress')+table(Object.entries(v.timing).filter(([k])=>/ET0|depth|bp|Delay/.test(k)))+title('Leverage · common 3R exit study')+table(Object.entries(v.models))
+  if(i===14)return title('What LeekBot has learned')+'<p>Only primary trades with adequate data. Examples within one hour are grouped. Associations are hypotheses. No automatic promotion from this panel.</p>'+
+   (v.lessons.length?v.lessons.map(a=>'<details><summary>'+esc(a.tag)+' · '+a.n+' examples · '+esc(a.status)+'</summary><p>'+esc(dt(a.first))+' · '+a.losses+' losses · mean '+num(a.mean)+' USDT · '+esc(a.confidence)+'</p><p>Test · '+esc(a.idea)+' · hypothetical change if all tagged entries were skipped '+num(a.avoid)+' USDT · paired validation pending.</p><small>'+esc(a.ids.join(' · '))+'</small></details>').join(''):'<p>No qualifying clusters yet.</p>')+
+   title('Loss filters · replay only')+scores(v.screens)+tbl('Filter|Change per opportunity',v.screens.map(x=>[x.name,num(x.lift)]))+
+   title('Validation and rollback history')+tbl('Time|Decision|Reason',v.updates.map(x=>[dt(x.t),x.type,x.reason||x.id]))
+  return title('Weekly reports · Monday UTC')+'<button id=weekly32>Export weekly JSON</button><p>Closed balances only. First week begins at deployment. Deposits are excluded from trading P&L. Mode comparisons use the same initial opportunities and settle with their study.</p>'+v.weeks.map((w,n)=>'<section class=week32>'+title((n?'Completed':'In progress')+' · '+dt(w.from))+
+   cards([['Opening',num(w.opening)],['Deposits',num(w.deposits)],['Withdrawals',num(w.withdrawals)],['Closing',num(w.closing)],['Trading P&L',num(w.net)],['Trades',w.n],['Win rate',pc(w.win)],['Mean',num(w.mean)],['PF',num(w.pf)],['Drawdown',pc(w.dd)],['Capture',pc(w.capture)],['Missed moves',w.missed],['Average win',num(w.avgWin)],['Average loss',num(w.avgLoss)]])+
+   tbl('Mode|Matched fills|Net USDT',Object.entries(w.modes).map(([k,x])=>[k,x.n,num(x.net)]))+'<p>Best / worst setup · '+esc(w.best?.name)+' / '+esc(w.worst?.name)+' · recurring loss · '+esc(w.repeatedLoss?.name)+'</p><p>Research mean leaders / laggards (30+ trades) · '+esc(w.bestResearch?.id)+' / '+esc(w.worstResearch?.id)+'</p><p>'+esc(w.testing)+' · '+w.validated.length+' validated promotions · '+esc(w.next)+'</p></section>').join('')
+ }
+ $('brainBody').addEventListener('change',e=>{if(e.target.dataset.f){filters[e.target.dataset.f]=e.target.value;draw()}})
+ $('brainBody').addEventListener('click',e=>{
+  if(e.target.id!=='weekly32')return
+  const a=document.createElement('a')
+  a.download='LeekBot-weekly.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data.v32.weeks,null,2)],{type:'application/json'}))
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ })
  function draw(){
   const s=data
   if(!s||s.pending)return
   const a=s.current,m=a?.memory,base=s.accounts.find(r=>r.id==='P'),replay=Object.entries(s.replay?.buckets||{})
   let h=''
-  if(index===0){
+  if(index>=9)h=draw32(s,index)
+  else if(index===0){
    h=cards([['Signal checks',s.decisions||0],['1× bars observed',s.signals||0],['Primary closes',base.n],['Research accounts',s.accounts.length-1],['Active filter',s.policy==='I0'?'Baseline':s.policy],['Promotions / rollbacks',s.promotions+' / '+s.rollbacks]])+
    '<p>Live paper trading · '+esc(s.version)+' · '+esc(s.mode)+'. Compare take-profit experiments under TP lab. Quality scores run in shadow mode. Only validated entry filters can affect new trades.</p>'+
    title('Historical replay · '+(s.replay?.done?'archive boundary reached':(s.replay?.pages||0)+' batches'))+
@@ -108,7 +171,12 @@
   }
   const el=$('brainBody'),scroll=[...el.querySelectorAll('.brainTable')].map(x=>x.scrollLeft)
   if(el.querySelector('details[open]'))return
+  if(el.contains(document.activeElement)&&document.activeElement.matches('select,input'))return
   el.innerHTML=h
+  for(const cell of el.querySelectorAll('.matrix32 tbody td:nth-child(4)')){
+   const value=Number(cell.textContent.replaceAll(',',''))
+   if(value)cell.style.color=value>0?'#5df2c8':'#ff658f'
+  }
   el.querySelectorAll('.brainTable').forEach((x,i)=>x.scrollLeft=scroll[i]||0)
  }
  const nav=$('brainNav')

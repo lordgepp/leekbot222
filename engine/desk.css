@@ -201,3 +201,8 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 #versionNote,.ledgerGroup h4{color:#caaaff;font:700 13px monospace;margin:14px 0 6px}
 .ledgerGroup h4{font-size:17px;border-top:1px solid #473657;padding-top:12px}
 .ledgerScore{display:flex;flex-wrap:wrap;gap:6px 12px;font:600 12px monospace;color:#ccc1df;margin:10px 0}
+.filters32{display:flex;flex-wrap:wrap;gap:8px}
+.filters32 label{display:grid;gap:4px;font:12px monospace;color:#c6acff}
+.filters32 select,.filters32 input{color-scheme:dark;max-width:150px;color:#f4efff;background:#211a34;border:1px solid #53436e;border-radius:8px;padding:6px}
+.week32{margin:14px 0;border-top:1px solid #483868}
+#brainBody small{overflow-wrap:anywhere}
