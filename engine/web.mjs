@@ -34,14 +34,14 @@ splice(' const matches=f.filter',' const stats=closed',` const slot=now+1
   return z&&z.end===Math.floor(now/ms)*ms?z:{minutes,d:null}
  })
  const count=trends.filter(z=>z.d===d).length
- $('setupTrend').innerHTML=head('03 / Required · closed trends')+trends.map(z=>item((z.minutes===60?'1h':z.minutes+'m')+' · closed',z.d==null?'Pending':z.d===1?'↑ Up':z.d===-1?'↓ Down':'Mixed',z.d==null?null:z.d===d,z.d==null?'Missing or stale candle':'EMA 8 / 20 · '+fmt(z.fast)+' / '+fmt(z.slow)+' · VWAP '+fmt(z.vw))).join('')+item('Required for '+direction(d),count+' / 5',count===5,'All five must match the entry side. Trend uses EMA 8 vs 20, 20-bar VWAP, three-bar momentum and swing structure.')
+ $('setupTrend').innerHTML=head('03 / Required · closed trends')+trends.map(z=>item((z.minutes===60?'1h':z.minutes+'m')+' · closed',z.d==null?'Pending':z.d===1?'↑ Up':z.d===-1?'↓ Down':'Mixed',z.d==null?null:z.d===d,z.d==null?'Missing or stale candle':'EMA 8 / 20 · '+fmt(z.fast)+' / '+fmt(z.slow)+' · VWAP '+fmt(z.vw)+' · Close '+fmt(z.close)+' · 3-bar move '+fmt(z.momentum*100,2)+'% (context)')).join('')+item('Required for '+direction(d),count+' / 5',count===5,'All five must match the entry side. EMA 8 vs 20 sets direction. A close up to 0.15% across 20-bar VWAP is allowed. Three-bar momentum is informational.')
 `)
 html=html.replace("framesList={'5m'", "framesList={'3m':'3m','5m'")
  .replace('First target aims for at least 3R and 100% margin return before funding. A quarter can run toward at least 300% on that portion.', 'Fast and Max retain their earlier profit targets.')
  .replace("line('Liq. estimate',fmt(p.liq))","line('Liquidation',p.model==='stop-only'?'Excluded in simulation':fmt(p.liq))")
  .replace('3R minimum target','First target')
  .replace('1.0× pace · 0.4% stop','1.0× pace · 5/5 trends')
- .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. Patterns are context only. Re-entry requires a new quote while flat. Core closes 75% of the position at +75% net margin return, then moves the stop to entry and targets +300% on the remaining 25%. The initial stop is −100% of initial margin. All automatic modes use a −100% net initial stop. This hypothetical test excludes liquidation except for research accounts T and U.')
+ .replace('Trend and patterns are informational. One entry per 15m bar. The stop is 0.4% from the simulated fill.', 'The last closed 3m, 5m, 15m, 30m and 1h trends must all match. The EMA direction tolerates up to 0.15% against VWAP. Three-bar momentum and patterns are context only. Re-entry requires a new quote while flat. Core closes 75% of the position at +75% net margin return, then moves the stop to entry and targets +300% on the remaining 25%. The initial stop is −100% of initial margin. Primary modes use a −100% initial stop. Stop research and AG vary this threshold. This hypothetical test excludes liquidation except for research accounts T and U.')
  .replace('trend and patterns are context only','five closed trends required')
  .replace('Auto · both sides · 1.0× trigger','Auto · 5 aligned trends + 1.0× pace')
  .replaceAll('s?.lastDecision>=end+B','false').replaceAll('s.lastDecision<end+B','true')

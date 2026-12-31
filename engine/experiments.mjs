@@ -88,3 +88,30 @@ export function entryFilter(k,a,packet,t,rows){
 // Stop budgets are multiples of initial margin, independent from entry sizing.
 export const stopTests={V:'Flexible',W:'Extended',X:'Wide',Y:'Adaptive ATR'}
 export const stopIds=['N',...Object.keys(stopTests)]
+
+// Separate trend from three-bar momentum. Keep legacy readings for the AH control.
+export const trendTests={Z:'EMA only',AA:'EMA + VWAP',AB:'4 of 5',AC:'3 of 5',AD:'Hourly pullback',AE:'Strict + 0.8×',AF:'Adaptive volume',AG:'Adaptive pullback',AH:'Prior trend'}
+export const trendIds=['N',...Object.keys(trendTests)]
+export function trendFeature(bars){
+ const f=feature(bars),close=bars.at(-1).c
+ const ema=Math.sign(f.fast-f.slow)
+ const distance=f.vw>0?(close-f.vw)/f.vw:null
+ const strict=distance!==null&&ema*distance>0?ema:0
+ const d=distance!==null&&ema*distance>=-0.0015?ema:0
+ const volumes=bars.slice(-20).map(b=>b.v).sort((a,b)=>a-b)
+ const mean=volumes.reduce((x,y)=>x+y,0)/20
+ const adaptive=mean>0?Math.max(.8,Math.min(1.2,(volumes[9]+volumes[10])/(2*mean))):null
+ return {...f,legacy:f.d,ema,strict,d,close,distance,adaptive,momentum:close/bars.at(-4).c-1}
+}
+export function trendRule(k,trends,side){
+ const key=k==='Z'?'ema':k==='AA'||k==='AE'?'strict':k==='AH'?'legacy':'d'
+ const frames=k==='AD'?[trends[4]]:trends
+ const needed=k==='AB'?4:k==='AC'?3:frames.length
+ const missing=trends.some(z=>z.d==null)
+ const bad=frames.filter(z=>z[key]!==side)
+ const count=frames.length-bad.length
+ const threshold=k==='AF'?trends[2].adaptive:k==='A'||k==='AE' ? .8:k==='C'?1.2:1
+ const reason=missing?'Pending closed candles · '+trends.filter(z=>z.d==null).map(z=>z.minutes+'m').join(', '):
+  threshold==null?'Missing volume baseline':count>=needed?'':'Need '+needed+' of '+frames.length+' · '+bad.map(z=>z.minutes+'m '+(z[key]>0?'up':z[key]<0?'down':'mixed')).join(', ')
+ return {key,count,needed,threshold,reason}
+}

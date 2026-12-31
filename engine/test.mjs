@@ -336,3 +336,51 @@ limited.accounts.X.balance=150
 step(limited,emptyHistory(),input(t,100),t)
 assert(!limited.accounts.X.position&&limited.accounts.N.position)
 console.log('Fixed & adaptive stops, reserves, caps, locked ATR, common entries and independent exits passed')
+const {trendRule,trendFeature,trendIds}=await import('./experiments.mjs')
+for(const sign of [1,-1]){
+ const series=Array.from({length:60},(_,i)=>({c:100+sign*(i-59)*.1,h:101+sign*(i-59)*.1,l:99+sign*(i-59)*.1,v:10}))
+ series[59].c=series[56].c*(1-sign*.001)
+ const f=trendFeature(series)
+ assert.equal(f.d,sign)
+ assert.equal(f.legacy,0)
+ const zz=Array.from({length:5},()=>({...f}))
+ assert(!trendRule('P',zz,sign).reason&&trendRule('AH',zz,sign).reason)
+ zz[0].d=0
+ assert(trendRule('P',zz,sign).reason&&!trendRule('AB',zz,sign).reason)
+ zz[1].d=0
+ assert(trendRule('AB',zz,sign).reason&&!trendRule('AC',zz,sign).reason)
+ zz[2].d=0
+ assert(trendRule('AC',zz,sign).reason&&!trendRule('AD',zz,sign).reason)
+ zz[0].strict=0
+ assert(trendRule('AA',zz,sign).reason&&!trendRule('Z',zz,sign).reason)
+ zz[0].d=null
+ assert(trendIds.every(id=>trendRule(id,zz,sign).reason))
+}
+const pullModel=fresh(),histories=emptyHistory()
+Object.assign(packet.quote,{bid:95.53,mark:95.54,last:95.54})
+step(pullModel,histories,packet,t)
+assert(pullModel.accounts.AD.position&&pullModel.accounts.AG.position)
+assert(pullModel.accounts.AG.position.stopATR>0)
+assert.equal(pullModel.accounts.AD.position.stopATR,null)
+const soft=input(t,100,90)
+soft.sets[3].at(-2)[5]=1000
+const reduced=fresh()
+step(reduced,emptyHistory(),soft,t)
+assert(!reduced.accounts.P.position&&!reduced.accounts.AF.position)
+soft.live.v=101
+step(reduced,emptyHistory(),soft,t)
+assert(!reduced.accounts.P.position)
+assert(reduced.accounts.AE.position&&reduced.accounts.AF.position)
+assert.equal(reduced.accounts.AF.position.threshold,10/12)
+const up=input(t,100)
+for(const rows of up.sets.slice(1)){
+ rows.at(-1)[4]=rows.at(-4)[4]*.999
+ rows.at(-1)[3]=rows.at(-1)[4]-.1
+}
+const primary=fresh()
+step(primary,emptyHistory(),up,t)
+assert(primary.accounts.P.position&&primary.accounts.N.position&&!primary.accounts.AH.position)
+assert.equal(primary.accounts.P.position.netStop,1)
+assert.equal(primary.accounts.P.position.marginBudget,100)
+assert.equal(primary.accounts.P.position.threshold,1)
+console.log('Trend trials, mirrored pullbacks, old control, adaptive volume, primary parity passed')

@@ -59,3 +59,9 @@ Railway currently runs a bundled Function. Before switching to the repository, k
 N is the existing primary-rule baseline. V, W and X target initial net losses of 125%, 150% and 200% of initial margin. Y locks twice the simple mean true range of the last 14 completed 15m bars at entry, expressed as a loss budget at 50× and clamped to 100–150%. The displayed preview uses the last price. Actual sizing uses the simulated fill. Funding can shift the price corresponding to that fixed budget. Stop-only simulations exclude forced liquidation. Each account must cover entry fees, margin and the extra planned loss above margin from its own balance. Gaps can exceed the budget. Core partial and runner exits are unchanged.
 
 The stop panel counts trades opened since the common start and shows closed net results. Accounts may re-enter independently when flat. Automatic reviews require 60 eligible training and 30 holdout trades per account. They do not modify the primary strategy.
+
+### Trend tests (2.6)
+
+The shared primary checks the 3m, 5m, 15m, 30m and 1h closed candles. EMA8 above EMA20 with close at least 99.85% of 20-bar VWAP is up. EMA8 below EMA20 with close no more than 100.15% of VWAP is down. Other valid readings are mixed. Three-bar momentum is context. Missing candles block automated entries. All five must match the entry side for primary, and volume pace must reach 1×.
+
+N mirrors the primary. Z uses only aligned EMAs. AA requires all EMAs plus strict VWAP. AB/AC need at least four/three primary matches. AD uses only the hourly trend plus the O pullback filter. AE combines AA with 0.8× pace. AF varies pace from 0.8× to 1.2× using the median divided by the mean of the last 20 completed 15m volumes. AG combines the primary with O and Y. AH preserves the old strict VWAP, three-bar momentum and swing rule. The trend panel only counts trades opened after the common start. Existing account histories stay in the journal.

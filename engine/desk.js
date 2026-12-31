@@ -90,12 +90,25 @@ buttons.forEach((b,i)=>b.onclick=()=>{tabIndex=i;buttons.forEach((x,j)=>x.classL
 function renderLab(){
  if(!state?.research)return
  const rows=state.research
- const key=JSON.stringify([tabIndex,tabIndex===6?[state.stopRows,state.trends?.[2]?.atr,state.quote?.last]:null,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
+ const key=JSON.stringify([tabIndex,tabIndex===7?[state.trendRows,state.observation?.d]:null,tabIndex===6?[state.stopRows,state.trends?.[2]?.atr,state.quote?.last]:null,accountIndex,month,state.study.round,rows.map(x=>[x.n,x.position,x.lossCount,x.balance,x.lastFilter?.t,x.lastMemory?.t]),state.similar])
  if(key===labKey)return
  labKey=key
  const p=rows[accountIndex],box=$('labView')
  const money=n=>'<span class="'+sign(n)+'">'+fmt(n)+'</span>'
  const select='<select aria-label="Research account" id="acct">'+rows.map((r,i)=>'<option '+(i===accountIndex?'selected':'')+'>'+r.id+' · '+r.name+'</option>').join('')+'</select>'
+ if(tabIndex===7){
+  const group=state.trendRows,lab=state.trendStudy,base=group?.find(r=>r.id==='N')
+  if(!base||!lab){box.textContent='Waiting for the trend study';return}
+  const d=state.observation?.d
+  box.innerHTML='<h4>Trend tests · '+dt(lab.started)+'</h4><p>Signal side · '+(d?direction(d):'Pending')+' · Matches show aligned frames and the minimum needed. N follows primary rules. Closed trades since this test started.</p>'+
+   '<table><thead><tr><th>Strategy</th><th>Matches</th><th>Pace needed</th><th>Open</th><th>Closed</th><th>Net</th><th>vs N</th><th>Win %</th><th>Max DD</th><th>Gaps</th></tr></thead><tbody>'+
+   group.map(r=>'<tr>'+[r.id+' · '+r.name,r.count==null?'—':r.count+' (need '+r.needed+')',r.threshold==null?'—':fmt(r.threshold,3)+'×',r.side?direction(r.side):'Flat',r.n,r.n?money(r.net):'—',r!==base&&r.n&&base.n?money(r.net-base.net):'—',r.n?fmt(r.win*100,1):'—',r.n?fmt(r.dd*100,1)+'%':'—',r.gaps].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+   '<p>N uses five EMA trends with 0.15% VWAP tolerance. Z uses only EMA. AA requires strict VWAP agreement. AB requires four aligned frames and AC requires three. AH keeps the previous momentum and swing requirements.</p>'+
+   '<p>AD requires the hourly trend and a 3m EMA8 reclaim. AE uses AA at 0.8×. AF uses median / mean volume over 20 closed 15m bars, limited to 0.8–1.2×. AG adds the 3m reclaim and adaptive ATR stop to N.</p>'+
+   '<p>'+(lab.challenger?'Validating '+lab.challenger+' on 30 future closes per account':'Training · 60 clean closes per account')+' · primary rules stay fixed</p>'+
+   group.map(r=>'<div><b>'+r.id+'</b> · '+(r.side?direction(r.side)+' open':r.reason||'Checking')+'</div>').join('')
+  return
+ }
  if(tabIndex===6){
   const lab=state.stopStudy,group=state.stopRows,base=group?.find(x=>x.id==='N')
   if(!lab||!base){box.textContent='Waiting for the stop tests';return}
