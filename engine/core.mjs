@@ -8,7 +8,7 @@ import {exits,setExit,updateExit} from './exits.mjs'
 import {advance,begin} from './forward.mjs'
 import {track,newPath,lossScreens,init32,roll,grade,context32} from './evidence.mjs'
 import {initCapture,observeCapture} from './capture.mjs'
-export const version='pace-3.5.0-research'
+export const version='pace-3.5.0'
 export const presets=[{name:'Core',marginPct:2,stopMultiple:1},{name:'Fast',marginPct:3.5,stopMultiple:1.25},{name:'Max',marginPct:5,stopMultiple:1.5}]
 // One authorized cash adjustment on the original shared ledger only.
 // The revision write persists the receipt, cash and journal together.

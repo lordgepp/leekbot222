@@ -1,14 +1,15 @@
 // V3.5 observational study. All positions here are copies, never executable orders.
+import {hold,protect,runners} from './hold.mjs'
 import {plan} from '../worker/index.js'
 import {liquidation,spec} from './forward.mjs'
 const fee=.0005,slip=.0004,hour=3600000
-export const labels=['Full 3R','A · 75% off','B · 50% off','C · Structure','D · ATR','E · Momentum','F · Opposition']
+export const labels=['Full 3R','A · 75% off','B · 50% off','C · Structure','D · ATR','E · Momentum','F · Opposition',...runners]
 export const initCapture=()=>({jobs:[],bins:{},episodes:{},skips:0,excluded:0,recent:[],memory:[],seen:{},delays:0})
 const price=(q,d)=>(d>0?q.bid:q.ask)*(1-d*slip)
 const unit=(e,d,x)=>d*(x-e)-fee*x
 function start(p){return {e:p.e,d:p.d,n:p.size,left:p.size,risk:p.plannedLoss,cash:-p.fees,peak:0,floor:-p.plannedLoss,margin:p.margin,funding:0}}
 function close(r,t,net,why){r.end=t;r.net=net;r.why=why}
-function mark(r,q,t,m,k,rate){
+function mark(r,q,t,m,k,rate,h){
  if(r.end)return
  const {d,e,risk}=r,x=price(q,d),per=unit(e,d,x)
  const funding=-rate*r.left*d*q.mark
@@ -20,16 +21,21 @@ function mark(r,q,t,m,k,rate){
   if(!tier||tier[2]<50){r.unknown=true;return}
   if(liquidation(r.n,e,d,q.mark,r.margin-e*r.n*fee,r.funding,tier[1]))return close(r,t,net,'Liquidation estimate')
  }
- if(net<=r.floor)return close(r,t,net,r.hit?'Trail':'Stop')
+ if(net<=r.floor)return close(r,t,net,r.hit||r.floor>=0?'Trail':'Stop')
+ if(k===12&&r.peak>=r.margin&&!r.hit&&net<3*risk){
+  r.floor=Math.max(r.floor,0)
+  return protect(r,k,t,net,m,h,close)
+ }
  if(!r.hit&&net>=3*risk){
   r.hit=t
   if(typeof k!=='number'||k===0)return close(r,t,net,'Target')
-  const qty=Math.floor((k===1?.75:k===2?.50:0)*100*r.n+1e-8)/100
+  const qty=Math.floor((k===1?.75:(k===2||k===13)?.50:0)*100*r.n+1e-8)/100
   r.left-=qty;r.cash+=qty*per;r.partial=qty
   // Keep booked gains. The remainder has a cost-adjusted break-even floor.
   r.floor=Math.max(0,r.cash-e*r.left*fee)
  }
  if(!r.hit)return
+ if(k>=7)return protect(r,k,t,net,m,h,close)
  const atr=m?.atr
  if(k===3){
   const z=m?.levels?.[d>0?'3m support':'3m resistance']
@@ -89,7 +95,7 @@ export function enroll(v,p,packet,t,context,emit,tag='Primary'){
  v.jobs.push(j)
  emit('capture-start',{id:j.id,t,tag,key,memory,context,entry:p.e,size:p.size,stop:p.stop,tp:p.tp,risk:p.plannedLoss})
 }
-export function advanceCapture(v,packet,t,emit){
+export function advanceCapture(v,packet,t,emit,trends=[]){
  const q=packet.quote
  for(const j of v.jobs){
   if(t<=j.last)continue
@@ -101,7 +107,13 @@ export function advanceCapture(v,packet,t,emit){
   j.last=t
   const rate=rates.reduce((x,y)=>x+y.rate,0),m=packet.micro,c=j.paths[0]
   const before=c.end
-  j.paths.forEach((r,k)=>mark(r,q,t,m,k,rate))
+  const h=j.tag==='Primary'?hold(packet,trends,j.d,t):null
+  j.paths.forEach((r,k)=>mark(r,q,t,m,k,rate,h))
+  if(h){
+   j.hold=h
+   for(const [k,r] of j.paths.entries())if(r.end===t||r.hit===t)
+    emit('capture-leg',{id:j.id,t,k,label:labels[k],reason:r.why||'3R reached',net:r.net,floor:r.floor,left:r.left,classification:h.classification})
+  }
   for(const pair of Object.values(j.modes))pair.forEach((r,i)=>mark(r,q,t,m,i?'isolated':'stop',rate))
   const x=price(q,j.d)
   if(!before){
@@ -116,6 +128,7 @@ export function advanceCapture(v,packet,t,emit){
   if(t-j.t>=24*hour)for(const r of [...j.paths,...Object.values(j.modes).flat()]){
    if(!r.end&&!r.unknown)close(r,t,r.cash+r.left*unit(r.e,j.d,x),'24h time exit')
   }
+  if(c.end&&j.out==null){j.out=x;j.end=c.end}
   if(!c.end||t-c.end<hour||j.paths.some(r=>!r.end)||Object.values(j.modes).flat().some(r=>!r.end&&!r.unknown))continue
   j.done=true
   const R=c.net/c.risk
@@ -135,7 +148,7 @@ export function advanceCapture(v,packet,t,emit){
  v.jobs=v.jobs.filter(j=>!j.done)
 }
 export function observeCapture(v,packet,t,a,trends,l,primary,presets,emit){
- advanceCapture(v,packet,t,emit)
+ advanceCapture(v,packet,t,emit,trends)
  const p=primary.position,q=packet.quote,m=packet.micro
  if(p?.opened===t&&p.id!==v.lastId){
   v.lastId=p.id
@@ -145,6 +158,7 @@ export function observeCapture(v,packet,t,a,trends,l,primary,presets,emit){
   }
   enroll(v,p,packet,t,{...describe(m,l,p),presets},emit)
  }
+ v.hold=p?{...hold(packet,trends,p.d,t),id:p.id}:null
  if(!a?.d||a.pace<1||!a.recovery||!l||primary.paused)return
  const d=a.d
  const sim=plan({d,arm:'P',full3R:true},q,0,{...primary.limits,balance:primary.balance})

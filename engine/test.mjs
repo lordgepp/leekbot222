@@ -816,3 +816,46 @@ console.log('Independent archive cursors, verified exhaustion, error isolation a
  assert(!account.position)
  console.log('V3.5 matched paths, liquidation, isolation, restart, prior-only memory, rejected entry and deduplication passed')
 }
+{
+ const {hold}=await import('./hold.mjs')
+ const {initCapture,advanceCapture,enroll,labels}=await import('./capture.mjs')
+ const {plan}=await import('../worker/index.js')
+ const {presets}=await import('./core.mjs')
+ assert.equal(labels.length,15)
+ for(const d of [1,-1]){
+  const q=input(t,100),v=initCapture(),emit=()=>{}
+  const p={...plan({d,full3R:true},q.quote,0,{...presets[0],balance:2000}),id:'R',opened:t}
+  q.nextFunding=t+1e8
+  const trends=[3,5,15,30,60].map(minutes=>({minutes,d:minutes===5?-d:d,end:Math.floor(t/(minutes*60000))*minutes*60000}))
+  const feed=(at,px,broken=false)=>{
+   const w={ready:true,delta:-d,move:-d,acceleration:broken?2:.5}
+   const pivot=px+(broken?d:-d)
+   return {...q,quote:{ts:at,last:px,mark:px,ask:px,bid:px},micro:{at,atr:1,anchors:{daily:{v:100}},fast:{...w,delta:broken?-d:d},slow:w,levels:{'15m support':pivot,'15m resistance':pivot}},frames:{'15m':{bar:{t:start-900000,l:px-1,h:px+1},swing32:d===1?'Higher':'Lower'}}}
+  }
+  const h=hold(feed(t,100),trends,d,t)
+  assert(h.healthy&&!h.reversal&&h.tests[7][1]===false)
+  assert(hold(feed(t,100,true),trends,d,t).reversal)
+  assert(!hold(feed(t,100,true),trends,d,t+5000).ready)
+  enroll(v,p,q,t,{env:'Trend',pair:[]},emit)
+  const tick=(sec,move,bad=false)=>advanceCapture(v,feed(t+sec*1000,p.e+d*move,bad),t+sec*1000,emit,trends)
+  const paths=v.jobs[0].paths
+  tick(1,2.5)
+  assert.equal(paths[12].floor,0)
+  tick(2,7)
+  for(const k of [7,8,9])assert(Math.abs(paths[k].peak-paths[k].floor-(k-5)*.5*p.margin)<1e-7)
+  assert.equal(paths[13].left,p.size/2)
+  assert(paths[10].floor>0&&paths[11].floor>0)
+  const floor=paths[14].floor
+  tick(3,6.8)
+  assert(paths[14].floor>=floor&&!paths[14].end)
+  for(let i=4;i<=18;i++)tick(i,6.9,true)
+  assert(!paths[12].end)
+  tick(19,6.9,true)
+  for(const k of [12,13,14])assert.equal(paths[k].why,'Sustained reversal')
+  tick(20,4.8)
+  assert(paths[7].end&&!paths[8].end&&!paths[9].end)
+  tick(21,3.8);assert(paths[8].end&&!paths[9].end)
+  tick(22,2.8);assert(paths[9].end)
+ }
+ console.log('R1–R8 mirrored stops, HOLD, stale data, floor ratchets, 50% exit and sustained reversal passed')
+}

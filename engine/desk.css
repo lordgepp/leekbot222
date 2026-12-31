@@ -206,3 +206,12 @@ body:not(.viewer) :is(#modeLock,#unlock),body.viewer #funds{display:none}
 .filters32 select,.filters32 input{color-scheme:dark;max-width:150px;color:#f4efff;background:#211a34;border:1px solid #53436e;border-radius:8px;padding:6px}
 .week32{margin:14px 0;border-top:1px solid #483868}
 #brainBody small{overflow-wrap:anywhere}
+.hold35{background:linear-gradient(115deg,#211834,#141324);border:1px solid #4e386d;padding:13px 15px;border-radius:14px;margin-top:8px;font-size:14px;color:#f6f4ff}
+.hold35 strong{font:700 12px monospace;letter-spacing:.09em;color:#c09dff}
+.hold35 a{color:#ceff75;font-size:12px;text-decoration:none}
+.hold35>b{display:block;font-size:17px;margin-top:8px}
+.hold35 small{display:block;color:#bdb5d4;font-size:12px;margin-top:8px}
+.holdChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:6px;margin-top:9px}
+.holdChecks span{display:flex;align-items:center;gap:6px;font-size:12px;background:#0f0d1c99;border-radius:7px;padding:6px}
+.holdChecks i{font:800 14px monospace}
+#brainNav button:last-child{border-color:#ad80f7;color:#d7ff98;order:-1}

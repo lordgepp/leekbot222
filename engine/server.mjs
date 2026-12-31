@@ -33,7 +33,7 @@ export async function run(rpc=storage(),makeFeed=tick=>new Feed(tick)){
  }
  function view(){
   const p=state.accounts.P
-  return {...p,presets,archive:feed.historyStatus(),checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
+  return {...p,hold:state.error?null:state.brain?.capture?.hold,presets,archive:feed.historyStatus(),checked:state.checked,signal:null,trends:state.trends,observation:state.signal,error:state.error,market:state.market,
     historySize:history.P.length,trades:history.P.slice(-300).reverse(),runtime:status(),similar,study:state.study,trial:state.trial,entryStudy:state.entryStudy,stopStudy:state.stopStudy,
     trendStudy:state.trendStudy,
     trendRows:state.trendStudy?trendIds.map(id=>{

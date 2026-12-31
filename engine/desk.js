@@ -298,6 +298,7 @@ function showPositions(p,m,q,t){
    '<span>'+(known&&v.margin>0?resultAmount(100*n/v.margin)+'% on initial margin':'Live estimate paused')+'</span></div></div>'+
    '<div class=liveMetrics>'+field('Entry',fmt(v.e))+field('Last price',known?fmt(q.last):'—')+field('Size · USD est.',known?usdSize(v.left,q.last):'—')+field('Initial margin',usdSize(v.margin,1))+'</div>'+
    track+'<div class="row tradeEnds"><span>Stop <b>'+fmt(v.stop)+'</b></span><small>'+(v.first?'Runner active':v.d===1?'Long ↑':'Short ↓')+'</small><span>'+(v.first?'Runner':'Target')+' <b>'+fmt(target)+'</b></span></div></article>')
+  if(v===p)cards.push(holdPanel(v,known))
  }
  const markup=cards.join('')||'<div class=flatTrade><strong>'+(state?'No open positions':'Loading positions…')+'</strong><span>'+(state?(state.paused?'Bot paused':failed||state.error?'Feed delayed':'Watching ZEC / USDT'):'')+'</span></div>'
  if($('posRows').innerHTML!==markup)$('posRows').innerHTML=markup
@@ -351,4 +352,15 @@ function renderLedger(s,card){
   more.textContent=(olderFailure?'Retry older trades':'Load older trades')+' · '+olderEnd+' remaining • totals for loaded trades'
   more.onclick=loadOlder;journal.append(more)
  }
+}
+
+function holdPanel(p,known){
+ const h=state?.hold
+ const ready=known&&h?.id===p.id&&Math.abs(quoteClock()-h.t)<10000
+ const head='<div class="row"><strong>HOLD · RESEARCH</strong><a href="#capture">Compare exits ↗</a></div>'
+ if(!ready)return '<section class="hold35">'+head+'<small>Waiting for fresh position checks</small></section>'
+ const clean=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;')
+ return '<section class="hold35">'+head+'<b class="'+(h.reversal?'bad':h.healthy?'ok':'')+'">'+clean(h.classification)+'</b>'+
+ '<div class="holdChecks">'+h.tests.map(([k,v])=>'<span><i class="'+(v==null?'':v?'ok':'bad')+'">'+(v==null?'…':v?'✓':'×')+'</i>'+clean(k)+'</span>').join('')+'</div>'+
+ '<small>15s + 60s flow · 5m is context only. Strategy G keeps its original stop and target.</small></section>'
 }

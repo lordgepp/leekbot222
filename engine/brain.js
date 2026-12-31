@@ -146,8 +146,12 @@
    '<p>Strategy G retains the full 3R exit. Each matched study copies one primary entry. Results stay separate from account P&L. R is that trade’s planned loss.</p>'+
    cards([['Matched sets',b.Primary?.n||0],['In progress',v.pending],['Mean giveback · R',avg('Giveback')],['Best move after exit · mean R',avg('After exit')],['Excluded / capacity skips',v.excluded+' / '+v.skips],['Research errors',v.errors]])+
    '<p>Best move measures the most favorable quote within one hour after closing. It is hindsight, not a realizable return. Sets complete after all paths resolve and the follow-up ends.</p>'+
-   title('Same entry · seven exits')+tbl('Exit|Sets|Mean R|Lift vs 3R|Drawdown R¹|Later entries blocked',v.labels.map((k,i)=>[k,b[k]?.n||0,avg(k),avg('lift'+i),num(b[k]?.dd),b['blocked'+i]?.sum??'—']))+
-   '<p>¹ In study completion order. Overlapping trades make this different from portfolio drawdown. A and B protect the remainder at estimated break-even. C–F start trailing or monitoring flow after 3R. All paths have a 24h research cutoff.</p>'+
+   (v.active||[]).map(j=>title('ZEC '+direction(j.d)+' · '+esc(j.mode)+' · '+esc(dt(j.t)))+
+    '<p>'+esc(j.hold?.classification||'Flow pending')+' · Entry '+num(j.entry)+' · USDT estimates</p>'+
+    tbl('Shadow exit|State|Remaining|Peak|Exit threshold¹|Closed net',j.paths.map((r,i)=>[v.labels[i],r.why||(r.hit?'Protecting':'Tracking'),pc(r.remaining),num(r.peak),r.why?'—':num(r.floor),num(r.net)]))).join('')+
+   '<p>¹ Thresholds trigger on observed quotes. Gaps and execution costs can reduce the final fill.</p>'+
+   title('Same entry · 15 exits')+tbl('Exit|Sets|Mean R|Lift vs 3R|Drawdown R¹|Later entries blocked',v.labels.map((k,i)=>[k,b[k]?.n||0,avg(k),avg('lift'+i),num(b[k]?.dd),b['blocked'+i]?.sum??'—']))+
+   '<p>¹ In study completion order. Overlapping trades make this different from portfolio drawdown. A and B close 75% or 50% at 3R. C–F test structure, volatility, fading momentum and opposing flow. R1–3 trail by 100, 150 or 200 percentage points of initial margin after 3R. R4 uses volatility, R5 uses closed 15m candles, R6 tests stepwise protection from +100%. R7 banks half at 3R. R7 and R8 combine structure, volatility and profit floors. R6–8 require 15 seconds of reversal evidence for a signal exit. Hard stops always apply. All paths have a 24h research cutoff.</p>'+
    title('Missed moves · sampled once per 15 min per side and category')+
    tbl('Setup and position|Episodes|Resolved shadows|Mean R',Object.entries(v.episodes).map(([k,n])=>[k,n,b[k]?.n||0,avg(k)]))+
    '<p>Same-side exposure counts as participation. Shadow trades can overlap. Failed flow means price disagreed with net pressure.</p>'+
@@ -231,6 +235,7 @@
  const nav=$('brainNav')
  tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===0)
  b.onclick=()=>{index=i;[...nav.children].forEach((n,j)=>n.setAttribute('aria-pressed',i===j));$('brainBody').innerHTML='';draw()};nav.append(b)})
+ document.addEventListener('click',e=>{if(e.target.closest('a[href="#capture"]')){nav.children[17].click();$('brain').scrollIntoView()}})
  if(location.hash==='#capture'){nav.children[17].click();document.getElementById('brain').scrollIntoView()}
  if(location.hash==='#calculator3R'){nav.children[16].click();document.getElementById('brain').scrollIntoView()}
  $('brainLink').onclick=()=>$('brain').scrollIntoView({block:'start',behavior:'smooth'})
